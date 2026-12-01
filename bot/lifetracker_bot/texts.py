@@ -69,7 +69,7 @@ def _score_line(e: Evening) -> str:
 
 
 def evening_text(e: Evening) -> str:
-    parts = [f"🌙 <b>Итог дня</b> · {fmt_date(e.day)}", _score_line(e)]
+    parts = [f"🌙 <b>День подходит к концу</b> · {fmt_date(e.day)}", _score_line(e)]
     if e.total_habits:
         parts.append(f"Привычки: {e.done_habits} из {e.total_habits}")
     if e.habits:

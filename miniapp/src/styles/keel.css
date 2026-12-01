@@ -19,7 +19,7 @@ body {
   -webkit-font-smoothing: antialiased;
   letter-spacing: -0.01em;
   -webkit-tap-highlight-color: transparent;
-  overscroll-behavior-y: none;
+  overscroll-behavior-y: auto;
 }
 button,
 input,
@@ -1527,4 +1527,14 @@ a {
 }
 .k-review b {
   color: #f5f5f7;
+}
+
+@media (pointer: coarse) {
+  .k-glass, .k-toast, .sheet.k-sheet {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background-color: rgba(28, 28, 32, .97);
+  }
+  .motion-ok .k-nav button { transition: transform 160ms ease-out; }
+  .motion-ok .k-page { animation: none; }
 }

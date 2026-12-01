@@ -7,7 +7,6 @@ import { countNorm } from "../domain/score";
 import { applyPlan, dayKey, nextValue, OVERDUE_KEY, scheduleLabel, setHabitValue, toggleTask } from "../lib/actions";
 import { holds } from "../lib/fold";
 import { addDays, dur, hhmm, toMin } from "../lib/format";
-import { haptic } from "../lib/haptic";
 import { canEdit, online } from "../lib/net";
 import { dayDate, dayMode, goTab, openDay, openSheet, push } from "../lib/router";
 import { refresh, resource } from "../lib/store";
@@ -63,7 +62,7 @@ export function TodayScreen() {
                 class="k-pillbtn"
                 style={{ alignSelf: "flex-start" }}
                 onClick={() => {
-                  haptic.light();
+
                   void refresh(key);
                 }}
               >
@@ -105,6 +104,7 @@ export function TodayScreen() {
                 <p class="k-motto">{isToday ? "Здесь будет твой день" : "В этот день ничего не было"}</p>
               </section>
             )}
+            {d.tasks.length > 0 && <TasksCard tasks={d.tasks} />}
             {visibleHabits.length > 0 && <HabitsCard d={d} habits={visibleHabits} />}
             {overdue && overdue.counts.overdue > 0 && overdue.items[0] && (
               <button class="k-btnreset k-card k-overdue" aria-label={`Просрочено: ${overdue.counts.overdue}. Открыть план`} onClick={() => goTab("plan")}>
@@ -118,7 +118,6 @@ export function TodayScreen() {
                 <Chevron color="#636366" />
               </button>
             )}
-            {d.tasks.length > 0 && <TasksCard tasks={d.tasks} />}
           </>
         )}
       </main>
@@ -141,7 +140,7 @@ function Header({ d, me, empty }: { d: DayView | undefined; me: Me | undefined; 
   const showEnergy = !!d && energy != null && (d.sleep || !empty) && d.relation !== "future";
   const go = (delta: number) => {
     if (!d) return;
-    haptic.selection();
+
     const next = addDays(d.date, delta);
     openDay(next === d.today ? null : next);
   };
@@ -193,7 +192,7 @@ function Header({ d, me, empty }: { d: DayView | undefined; me: Me | undefined; 
                 key={m}
                 aria-pressed={dayMode.value === m}
                 onClick={() => {
-                  haptic.selection();
+
                   dayMode.value = m;
                 }}
               >
@@ -205,7 +204,7 @@ function Header({ d, me, empty }: { d: DayView | undefined; me: Me | undefined; 
           <button
             class="k-btnreset k-totoday"
             onClick={() => {
-              haptic.selection();
+
               openDay(null);
             }}
           >
@@ -411,7 +410,7 @@ function FoldCard({ title, entries }: { title: string; entries: Entry[] }) {
           class={`k-btnreset k-fold${open.length || unfolded ? "" : " only"}`}
           aria-expanded={unfolded}
           onClick={() => {
-            haptic.selection();
+
             setUnfolded(!unfolded);
           }}
         >

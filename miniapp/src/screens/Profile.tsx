@@ -4,7 +4,6 @@ import type { ComponentChildren } from "preact";
 import { Chevron, ClaudeLogo } from "../components/icons";
 import { patch } from "../lib/api";
 import { parseDate, plural } from "../lib/format";
-import { haptic } from "../lib/haptic";
 import { push } from "../lib/router";
 import { mutate, resource, setData } from "../lib/store";
 import type { McpStatus, Me, Settings } from "../lib/types";
@@ -13,7 +12,7 @@ import { claudeAt } from "./Results";
 const MON = ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"];
 
 function saveMe(fields: Partial<Me>) {
-  haptic.selection();
+
   return mutate({
     apply: () => setData<Me>("/me", (m) => ({ ...m, ...fields })),
     request: () => patch("/me", fields),
@@ -21,7 +20,7 @@ function saveMe(fields: Partial<Me>) {
 }
 
 function saveSettings(fields: Partial<Settings>) {
-  haptic.selection();
+
   return mutate({
     apply: () => setData<Settings>("/settings", (s) => ({ ...s, ...fields })),
     request: () => patch("/settings", fields),
@@ -56,7 +55,7 @@ function Reminder({ title, label, value, fallback, what, onChange }: { title: st
         aria-checked={on}
         aria-label={label}
         onClick={() => {
-          onChange(on ? null : fallback); // saveMe gives the tap
+          onChange(on ? null : fallback);
         }}
       >
         <i />

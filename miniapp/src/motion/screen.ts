@@ -38,7 +38,7 @@ export function animateScreen(): void {
   const root = document.querySelector(".page, .k-page");
   if (!root) return;
   let next = prepare(blocks(root), 0);
-  settleSoon();
+
   // Fresh data may arrive right after open, or the whole page may be swapped (a cached
   // screen → the loaded one, another day): new blocks get the same entrance.
   let page: Element = root;
@@ -72,17 +72,6 @@ function cleanup() {
  * screen whenever frames are slow — the spec says motion must never delay content.) */
 export function withTransition(update: () => void): void {
   update();
-}
-
-/** Safety net: finish every finite animation still running shortly after a screen opens,
- * so slow or throttled frames can never leave content half-faded or half-drawn. */
-export function settleSoon(ms = 1200): void {
-  setTimeout(() => {
-    for (const a of document.getAnimations()) {
-      const t = a.effect?.getTiming();
-      if (t && t.iterations !== Infinity && a.playState === "running") a.finish();
-    }
-  }, ms);
 }
 
 /** Spring-like press feedback on a card, synced with the success vibration (WAAPI). */

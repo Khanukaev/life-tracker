@@ -57,7 +57,7 @@ export function OfflineBanner({ text }: { text: string }) {
 
 export function ResultsError({ retry: run, what = "итоги" }: { retry: () => void; what?: string }) {
   const retry = () => {
-    haptic.light();
+
     run();
   };
   return (
@@ -186,7 +186,7 @@ export function ResultsScreen() {
           key={v}
           aria-pressed={p === v}
           onClick={() => {
-            haptic.selection();
+
             period.value = v;
           }}
         >

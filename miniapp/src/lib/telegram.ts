@@ -9,6 +9,7 @@ export interface TgWebApp {
   platform: string;
   ready(): void;
   expand(): void;
+  requestFullscreen?(): void;
   isVersionAtLeast(v: string): boolean;
   setHeaderColor(c: string): void;
   setBackgroundColor(c: string): void;
@@ -57,6 +58,7 @@ export function setupTelegram(app: TgWebApp | undefined): void {
   app.ready();
   app.expand();
   const at = (v: string) => app.isVersionAtLeast?.(v);
+  if (app.initData && at("8.0")) app.requestFullscreen?.();
   // System chrome follows the app's own dark background.
   if (at("6.1")) {
     app.setHeaderColor("#000000");

@@ -1,15 +1,9 @@
-/** The bottom sheet shared by all sheets. Closes on scrim tap or a swipe down from the top;
- * with motion on it opens and closes on a spring and follows the finger. */
-
 import type { ComponentChildren } from "preact";
-import { useEffect, useRef } from "preact/hooks";
-import { haptic } from "../lib/haptic";
+import { useEffect, useLayoutEffect, useRef } from "preact/hooks";
 import { closeSheet, closeSheetNow, registerSheetClose } from "../lib/router";
-import { springY, type SpringHandle } from "../motion/spring";
+
 import { motionOk } from "../motion/tokens";
 
-/** Bottom sheet. Closes on scrim tap or a swipe down from the top area.
- * In Liquid Glass it opens and closes on a spring and follows the finger. */
 export function Sheet({ children, label, cls = "k-sheet" }: { children: ComponentChildren; label: string; cls?: string }) {
   const ref = useRef<HTMLDivElement>(null);
   const scrim = useRef<HTMLDivElement>(null);
@@ -21,23 +15,30 @@ export function Sheet({ children, label, cls = "k-sheet" }: { children: Componen
     };
   }, []);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
-    let spring: SpringHandle | null = null;
+    let animation: Animation | undefined;
+    function slide(from: number, to: number, done?: () => void) {
+      if (!el) return;
+      const transform = (y: number) => `translate3d(0, ${y}px, 0)`;
+      animation?.cancel();
+      el.style.transform = to ? transform(to) : "";
+      animation = el.animate([{ transform: transform(from) }, { transform: transform(to) }],
+        { duration: 260, easing: "cubic-bezier(.22,.75,.22,1)" });
+      animation.onfinish = () => done?.();
+    }
     const height = () => el.getBoundingClientRect().height || window.innerHeight;
     const animated = motionOk.value;
 
-    const close = (velocity = 0) => {
-      spring?.stop();
+    const close = () => {
       if (!motionOk.value) return closeSheetNow();
       scrim.current?.classList.add("closing");
-      const cur = currentY(el);
-      spring = springY(el, cur, height(), { velocity, onDone: closeSheetNow, damping: 32 });
+      const cur = new DOMMatrixReadOnly(getComputedStyle(el).transform === "none" ? undefined : getComputedStyle(el).transform).m42;
+      slide(cur, height(), closeSheetNow);
     };
     if (animated) {
-      el.style.transform = `translate3d(0, ${height()}px, 0)`;
-      spring = springY(el, height(), 0);
+      slide(height(), 0);
       registerSheetClose(() => close());
     }
 
@@ -48,24 +49,27 @@ export function Sheet({ children, label, cls = "k-sheet" }: { children: Componen
     let dy = 0;
     let tracking = false;
     let frame = 0;
+    let dragHeight = 1;
     // The finger is followed once per frame (not once per touch event): touch events come
     // unevenly, and writing the transform on each of them made the drag look jerky.
     const paint = () => {
       frame = 0;
       const d = Math.max(0, dy);
       el.style.transform = `translate3d(0, ${d.toFixed(1)}px, 0)`;
-      if (scrim.current) scrim.current.style.opacity = String(1 - Math.min(0.6, d / height()));
+      if (scrim.current) scrim.current.style.opacity = String(1 - Math.min(0.6, d / dragHeight));
     };
     const down = (e: TouchEvent) => {
       // Controls with their own drag (the sleep dial) mark themselves; a swipe that starts
       // on them is theirs, not a request to close the sheet.
       const own = (e.target as Element | null)?.closest?.("[data-own-drag]");
-      tracking = !own && el.scrollTop <= 0;
+      tracking = !own && el.scrollTop <= 0 && !(e.target as Element).closest("input,textarea,select,button,label");
+      if (!tracking) return;
+      dragHeight = height();
       startY = lastY = e.touches[0]!.clientY;
       lastT = performance.now();
       dy = 0;
       velocity = 0;
-      spring?.stop();
+      animation?.cancel();
     };
     const move = (e: TouchEvent) => {
       if (!tracking) return;
@@ -88,10 +92,11 @@ export function Sheet({ children, label, cls = "k-sheet" }: { children: Componen
       frame = 0;
       if (scrim.current) scrim.current.style.opacity = "";
       if (dy > 110 || velocity > 900) {
-        haptic.light();
-        return close(Math.max(0, velocity));
+
+        return close();
       }
-      if (motionOk.value) spring = springY(el, Math.max(0, dy), 0, { velocity });
+      if (dy <= 0) return;
+      if (motionOk.value) slide(dy, 0);
       else el.style.transform = "";
     };
     el.addEventListener("touchstart", down, { passive: true });
@@ -101,7 +106,7 @@ export function Sheet({ children, label, cls = "k-sheet" }: { children: Componen
     return () => {
       if (frame) cancelAnimationFrame(frame);
       el.removeEventListener("touchcancel", up);
-      spring?.stop();
+      animation?.cancel();
       registerSheetClose(null);
       el.removeEventListener("touchstart", down);
       el.removeEventListener("touchmove", move);
@@ -117,9 +122,4 @@ export function Sheet({ children, label, cls = "k-sheet" }: { children: Componen
       </div>
     </div>
   );
-}
-
-function currentY(el: HTMLElement): number {
-  const m = /translate3d\(0, ([-\d.]+)px/.exec(el.style.transform);
-  return m ? Number(m[1]) : 0;
 }

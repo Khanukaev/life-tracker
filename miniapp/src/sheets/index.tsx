@@ -13,7 +13,7 @@ export default function Sheets() {
   const key = JSON.stringify(s.props);
   switch (s.kind) {
     case "add":
-      return <AddSheet key={key} taskId={s.props.taskId} habitId={s.props.habitId} />;
+      return <AddSheet key={key} taskId={s.props.taskId} habitId={s.props.habitId} field={s.props.field} />;
     case "energy":
       return <EnergySheet key={key} />;
     case "sleep":

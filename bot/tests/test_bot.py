@@ -236,7 +236,7 @@ async def test_scheduler_sends_once_and_marks_delivery(
     evening = tg.sent()[-1]
     assert isinstance(evening, SendMessage)
     assert evening.chat_id == 1001
-    assert "Итог дня" in evening.text
+    assert "День подходит к концу" in evening.text
     assert "Vitamins" in buttons(evening.reply_markup)
 
     async with get_sessionmaker()() as s:

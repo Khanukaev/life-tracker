@@ -2,7 +2,6 @@
  * There is no own Back button: Telegram's BackButton closes the sheet first, then pops the stack. */
 
 import { computed, effect, signal } from "@preact/signals";
-import { haptic } from "./haptic";
 import { setBackButton } from "./telegram";
 
 export type Tab = "today" | "plan" | "results";
@@ -43,7 +42,7 @@ export const current = computed<Screen | null>(() => stack.value[stack.value.len
 
 export function goTab(t: Tab): void {
   if (tab.value === t && !stack.value.length) return;
-  haptic.light();
+
   tab.value = t;
   stack.value = [];
   window.scrollTo(0, 0);
@@ -58,9 +57,8 @@ export function pop(): void {
   stack.value = stack.value.slice(0, -1);
 }
 
-/** Opening a sheet gives a light tap; links from the bot open quietly at launch. */
-export function openSheet(kind: SheetKind, props: Record<string, any> = {}, quiet = false): void {
-  if (!quiet) haptic.light();
+export function openSheet(kind: SheetKind, props: Record<string, any> = {}): void {
+
   sheet.value = { kind, props };
 }
 

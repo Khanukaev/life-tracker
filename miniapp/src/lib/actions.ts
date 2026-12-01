@@ -301,7 +301,7 @@ export async function updateTask(task: Task, changes: Partial<TaskDraft>): Promi
   const res = await mutate({
     apply: () => [...placeTask({ ...asDayTask(task.id, merged, task) }), setData<Task>(`/tasks/${task.id}`, (t) => ({ ...t, ...changes }))],
     request: () => patch(`/tasks/${task.id}`, changes),
-    refresh: REFRESH,
+    refresh: [...REFRESH, `/tasks/${task.id}`],
   });
   return res !== undefined;
 }

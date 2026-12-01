@@ -6,7 +6,6 @@ import { Sheet } from "../components/ui";
 import { MOON, SUN_RAYS } from "../components/icons";
 import { dayKey, saveSleep } from "../lib/actions";
 import { addDays, parseDate, toMin } from "../lib/format";
-import { haptic } from "../lib/haptic";
 import { closeSheet } from "../lib/router";
 import { entry, resource } from "../lib/store";
 import type { DayView, Settings } from "../lib/types";
@@ -40,7 +39,6 @@ export function SleepSheet({ date }: { date: string }) {
   const [w, setW] = useState(() => toMin(day?.sleep?.wake ?? st?.usual_wake ?? "07:30")!);
   const [q, setQ] = useState<"bad" | "ok" | "good">(day?.sleep?.quality ?? "ok");
   const drag = useRef<"b" | "w" | null>(null);
-  const tick = useRef(-1);
 
   const len = norm(w - b);
   const a0 = (b / 1440) * 360;
@@ -59,11 +57,6 @@ export function SleepSheet({ date }: { date: string }) {
   const move = (e: PointerEvent) => {
     if (!drag.current) return;
     const m = angle(e);
-    const t = Math.floor(m / 15);
-    if (t !== tick.current) {
-      tick.current = t;
-      haptic.selection(); // every 15 minutes
-    }
     if (drag.current === "b") setB(m);
     else setW(m);
   };
@@ -198,7 +191,7 @@ export function SleepSheet({ date }: { date: string }) {
               aria-pressed={q === v}
               style={{ fontSize: "16px" }}
               onClick={() => {
-                haptic.selection();
+
                 setQ(v);
               }}
             >
