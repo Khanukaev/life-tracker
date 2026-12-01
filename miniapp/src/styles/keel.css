@@ -735,9 +735,20 @@ a {
   align-items: center;
   gap: 6px;
   padding: 6px;
+  border: 1px solid transparent;
   border-radius: 999px;
 }
+.k-nav-glass {
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+}
+.k-nav [data-tab-motion],
+.k-fab[data-tab-motion] {
+  transform-origin: left center;
+}
 .k-nav button {
+  position: relative;
   appearance: none;
   border: 0;
   font: inherit;
@@ -746,20 +757,40 @@ a {
   width: 48px;
   flex: none;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.1);
+  background: transparent;
   color: #f5f5f7;
-  display: flex;
-  align-items: center;
-  justify-content: flex-start;
-  gap: 8px;
-  padding: 0 0 0 13.5px;
-  overflow: hidden;
+  padding: 0;
   font-size: 15px;
   font-weight: 600;
 }
-.k-nav button[aria-current="page"] {
+.k-nav-bg,
+.k-nav-bg::before {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+.k-nav-bg {
+  background: rgba(255, 255, 255, 0.1);
+  pointer-events: none;
+}
+.k-nav-bg::before {
+  content: "";
   background: #f5f5f7;
+  opacity: 0;
+}
+.k-nav-content {
+  position: absolute;
+  inset: 0 auto 0 13.5px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;
+}
+.k-nav button[aria-current="page"] {
   color: #000;
+}
+.k-nav button[aria-current="page"] .k-nav-bg::before {
+  opacity: 1;
 }
 .k-nav .lbl {
   white-space: nowrap;
@@ -768,20 +799,16 @@ a {
 .k-nav button[aria-current="page"] .lbl {
   opacity: 1;
 }
-/* The switch: the old tab narrows and turns grey, the new one widens and turns white.
-   Only this small fixed bar re-lays out; the page underneath is untouched. */
-.motion-ok .k-nav button {
-  transition:
-    width 0.36s cubic-bezier(0.32, 0.72, 0, 1),
-    background-color 0.3s ease-out,
-    color 0.3s ease-out,
-    transform 0.16s ease-out;
-}
-.motion-ok .k-nav .lbl {
-  transition: opacity 0.14s ease-out;
-}
-.motion-ok .k-nav button[aria-current="page"] .lbl {
-  transition: opacity 0.22s ease-out 0.12s;
+@media (prefers-reduced-motion: no-preference) {
+  .k-tabbar[data-tab-animate] .k-nav-bg::before {
+    transition: opacity 0.22s ease-out;
+  }
+  .k-tabbar[data-tab-animate] .k-nav .lbl {
+    transition: opacity 0.12s ease-out;
+  }
+  .k-tabbar[data-tab-animate] .k-nav [aria-current="page"] .lbl {
+    transition: opacity 0.22s ease-out 0.12s;
+  }
 }
 .k-measure {
   position: absolute;
@@ -825,8 +852,7 @@ a {
   align-items: center;
   justify-content: center;
 }
-.k-fab:active > span,
-.k-nav button:active {
+.k-fab:active > span {
   transform: scale(0.95);
 }
 .k-hint {
@@ -1535,6 +1561,5 @@ a {
     backdrop-filter: none;
     background-color: rgba(28, 28, 32, .97);
   }
-  .motion-ok .k-nav button { transition: transform 160ms ease-out; }
   .motion-ok .k-page { animation: none; }
 }

@@ -4,6 +4,7 @@ import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { addedOnce } from "../lib/actions";
 import { canEdit } from "../lib/net";
 import { goTab, openSheet, tab, type Tab } from "../lib/router";
+import { reducedMotion } from "../motion/tokens";
 
 const ICONS: Record<Tab, preact.JSX.Element> = {
   today: (
@@ -32,8 +33,7 @@ const ICON_W = 21;
 const GAP = 8;
 const PAD_R = 20;
 
-/** Label widths, measured once (and again when the font arrives), so the active tab gets an
- * exact pixel width and the switch is a smooth width + colour transition. */
+/** Measure the label widths so each selected tab fits its text. */
 function useLabelWidths(): [preact.RefObject<HTMLSpanElement | null>, Record<string, number>] {
   const ref = useRef<HTMLSpanElement>(null);
   const [w, setW] = useState<Record<string, number>>({});
@@ -52,6 +52,44 @@ function useLabelWidths(): [preact.RefObject<HTMLSpanElement | null>, Record<str
 export function TabBar({ hint }: { hint?: boolean }) {
   const active = tab.value; // nested screens belong to their tab
   const [measureRef, widths] = useLabelWidths();
+  const barRef = useRef<HTMLDivElement>(null);
+  const previous = useRef<{ element: HTMLElement; rect: DOMRect }[]>([]);
+  const animations = useRef<Animation[]>([]);
+
+  function select(t: Tab, event: MouseEvent) {
+    if (t !== active) {
+      const animate = event.detail > 0 && !reducedMotion();
+      const bar = barRef.current;
+      const elements = bar?.querySelectorAll<HTMLElement>("[data-tab-motion]");
+      previous.current = animate && elements
+        ? Array.from(elements, (element) => ({ element, rect: element.getBoundingClientRect() }))
+        : [];
+      bar?.toggleAttribute("data-tab-animate", animate);
+      animations.current.forEach((animation) => animation.cancel());
+      animations.current = [];
+    }
+    goTab(t);
+  }
+
+  useLayoutEffect(() => {
+    // The buttons take their final widths once. Move their contents and stretch
+    // the backgrounds independently so the icons and text keep their shape.
+    const positions = previous.current.map(({ element, rect }) => ({
+      element, rect, next: element.getBoundingClientRect(),
+    }));
+    previous.current = [];
+    for (const { element, rect, next } of positions) {
+      if (!next.width || typeof element.animate !== "function") continue;
+      const scale = element.dataset.tabMotion === "stretch" ? rect.width / next.width : 1;
+      const offset = rect.left - next.left;
+      if (offset === 0 && scale === 1) continue;
+      animations.current.push(element.animate(
+        [{ transform: `translateX(${offset}px) scaleX(${scale})` }, { transform: "none" }],
+        { duration: 360, easing: "cubic-bezier(0.32, 0.72, 0, 1)" },
+      ));
+    }
+  }, [active]);
+
   return (
     <>
       {hint && !addedOnce.value && (
@@ -61,8 +99,9 @@ export function TabBar({ hint }: { hint?: boolean }) {
           <span style={{ fontSize: "15px", lineHeight: "20px" }}>Нажми «+», чтобы добавить привычку или задачу.</span>
         </div>
       )}
-      <div class="k-tabbar">
-        <nav class="k-nav k-glass" aria-label="Разделы">
+      <div class="k-tabbar" ref={barRef}>
+        <nav class="k-nav" aria-label="Разделы">
+          <span class="k-nav-glass k-glass" data-tab-motion="stretch" aria-hidden="true" />
           <span ref={measureRef} class="k-measure" aria-hidden="true">
             {(Object.keys(LABELS) as Tab[]).map((t) => (
               <span key={t} data-t={t}>
@@ -79,16 +118,20 @@ export function TabBar({ hint }: { hint?: boolean }) {
                 aria-current={on ? "page" : undefined}
                 aria-label={LABELS[t]}
                 style={{ width: on ? `${ICON_X + ICON_W + GAP + lw + PAD_R}px` : "48px" }}
-                onClick={() => goTab(t)}
+                onClick={(event) => select(t, event)}
               >
-                {ICONS[t]}
-                <span class="lbl">{LABELS[t]}</span>
+                <span class="k-nav-bg" data-tab-motion="stretch" aria-hidden="true" />
+                <span class="k-nav-content" data-tab-motion="move">
+                  {ICONS[t]}
+                  <span class="lbl">{LABELS[t]}</span>
+                </span>
               </button>
             );
           })}
         </nav>
         <button
           class="k-fab k-glass"
+          data-tab-motion="move"
           aria-label="Добавить привычку или задачу"
           onClick={() => {
             if (!canEdit()) return;
