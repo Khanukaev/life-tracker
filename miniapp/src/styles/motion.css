@@ -132,8 +132,9 @@
   transform: scale(0.96);
 }
 
-/* ---- sheets: the spring itself is in motion/spring.ts ---- */
-.motion-ok .scrim:not(.k-keyboard-scrim) {
+/* Fade the backdrop alone when the sheet contains the focused field. */
+.motion-ok .scrim:not(.k-keyboard-scrim),
+.motion-ok .k-keyboard-scrim::before {
   animation: lt-sheet-scrim var(--dur-base) var(--ease-out);
 }
 .motion-ok .scrim.closing {

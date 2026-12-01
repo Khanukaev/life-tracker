@@ -938,6 +938,16 @@ a {
 .scrim.k-scrim {
   background: rgba(0, 0, 0, 0.6);
 }
+.scrim.k-keyboard-scrim {
+  background: none;
+}
+.k-keyboard-scrim::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.6);
+  pointer-events: none;
+}
 .k-keyboard-scrim > .sheet.k-full {
   max-height: 100%;
   will-change: auto;

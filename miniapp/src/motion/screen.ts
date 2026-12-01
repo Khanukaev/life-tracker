@@ -2,13 +2,16 @@ import { DUR, EASE_OUT_CSS, motionOk } from "./tokens";
 
 let entrance: Animation | undefined;
 
-/** Fade the new screen together, without measuring cards or animating data arriving later. */
+/** Bring the cards in together, without measuring them or replaying the entrance on a fetch. */
 export function animateScreen(): void {
   entrance?.cancel();
   if (!motionOk.value) return;
-  const page = document.querySelector<HTMLElement>(".k-page");
-  entrance = page?.animate?.([{ opacity: 0.78 }, { opacity: 1 }],
-    { duration: DUR.fast * 1000, easing: EASE_OUT_CSS });
+  const content = document.querySelector<HTMLElement>(".k-page .k-main, .k-page .main")
+    ?? document.querySelector<HTMLElement>(".k-page");
+  entrance = content?.animate?.(
+    [{ opacity: 0.55, transform: "translateY(12px)" }, { opacity: 1, transform: "translateY(0)" }],
+    { duration: DUR.base * 1000, easing: EASE_OUT_CSS },
+  );
 }
 
 /** Screen changes update the DOM immediately. (View Transitions were tried and dropped:
