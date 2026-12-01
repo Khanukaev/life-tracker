@@ -1,6 +1,7 @@
 /** Pill «Сегодня · План · Итоги» and a separate round «+» (TabBarGlass / TodayGlass). */
 
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
+import { flushSync } from "preact/compat";
 import { addedOnce } from "../lib/actions";
 import { canEdit } from "../lib/net";
 import { goTab, openSheet, tab, type Tab } from "../lib/router";
@@ -135,7 +136,7 @@ export function TabBar({ hint }: { hint?: boolean }) {
           aria-label="Добавить привычку или задачу"
           onClick={() => {
             if (!canEdit()) return;
-            openSheet("add", {});
+            flushSync(() => openSheet("add"));
           }}
         >
           <span>

@@ -250,8 +250,8 @@ function ScoreBlock({ d, habits, empty }: { d: DayView; habits: HabitRow[]; empt
           style={{
             background:
               level === 2
-                ? "radial-gradient(200px 130px at 22% 62%, rgba(105,255,121,0.28), transparent 70%), radial-gradient(180px 110px at 82% 62%, rgba(92,225,230,0.23), transparent 70%)"
-                : "radial-gradient(200px 130px at 22% 62%, rgba(105,255,121,0.19), transparent 70%), radial-gradient(180px 110px at 82% 62%, rgba(105,255,121,0.16), transparent 70%)",
+                ? "radial-gradient(200px 130px at 22% calc(50% + 16px), rgba(105,255,121,0.28), transparent 70%), radial-gradient(180px 110px at 82% calc(50% + 16px), rgba(92,225,230,0.23), transparent 70%)"
+                : "radial-gradient(200px 130px at 22% calc(50% + 16px), rgba(105,255,121,0.19), transparent 70%), radial-gradient(180px 110px at 82% calc(50% + 16px), rgba(105,255,121,0.16), transparent 70%)",
           }}
         />
       )}
@@ -261,7 +261,7 @@ function ScoreBlock({ d, habits, empty }: { d: DayView; habits: HabitRow[]; empt
           class="k-glow k-dayflash"
           style={{
             background:
-              "radial-gradient(240px 160px at 24% 60%, rgba(105,255,121,0.45), transparent 70%), radial-gradient(220px 140px at 80% 60%, rgba(92,225,230,0.38), transparent 70%)",
+              "radial-gradient(240px 160px at 24% calc(50% + 16px), rgba(105,255,121,0.45), transparent 70%), radial-gradient(220px 140px at 80% calc(50% + 16px), rgba(92,225,230,0.38), transparent 70%)",
           }}
         />
       )}

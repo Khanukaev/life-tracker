@@ -7,22 +7,8 @@
   --dur-base: 260ms;
   --dur-slow: 380ms;
   --ease-out: cubic-bezier(0.215, 0.61, 0.355, 1);
-  --stagger: 45ms;
 }
 
-/* Entrances start half-visible, never from 0: content is readable from the first frame
-   even if the device renders few frames (busy phone, throttled webview). */
-@keyframes lt-enter {
-  from {
-    opacity: 0.5;
-    transform: translate3d(0, 10px, 0) scale(0.985);
-  }
-}
-@keyframes lt-page-in {
-  from {
-    opacity: 0.6;
-  }
-}
 @keyframes lt-fade {
   from {
     opacity: 0;
@@ -53,12 +39,6 @@
   from {
     opacity: 0;
   }
-}
-
-/* ---- screen open: stagger the cards visible on open (the rest stay still) ---- */
-.motion-ok [data-motion="enter"] {
-  animation: lt-enter var(--dur-slow) var(--ease-out) backwards;
-  animation-delay: calc(var(--i, 0) * var(--stagger));
 }
 
 /* ---- «По часам»: the day unrolls top-down (delays come from each item's position) ---- */
@@ -153,20 +133,12 @@
 }
 
 /* ---- sheets: the spring itself is in motion/spring.ts ---- */
-.motion-ok .scrim {
+.motion-ok .scrim:not(.k-keyboard-scrim) {
   animation: lt-sheet-scrim var(--dur-base) var(--ease-out);
 }
 .motion-ok .scrim.closing {
   opacity: 0;
   transition: opacity var(--dur-base) var(--ease-out);
-}
-
-/* ---- tab and screen changes: a light crossfade of the new page only ----
-   (View Transitions were dropped: they keep a snapshot of the old screen on top and
-   block input until the animation has played, which on slow frames hid the new screen
-   for seconds. This fade never hides content.) */
-.motion-ok :is(.page, .k-page) {
-  animation: lt-page-in var(--dur-fast) var(--ease-out);
 }
 
 /* Safety net: whatever the class says, the OS preference wins. */

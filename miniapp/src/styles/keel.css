@@ -324,8 +324,9 @@ a {
   position: absolute;
   left: -40px;
   right: -40px;
-  top: -50px;
-  bottom: -40px;
+  /* Let the gradient reach transparent before the glow layer's vertical edges. */
+  top: -120px;
+  bottom: -120px;
   pointer-events: none;
 }
 .k-pct {
@@ -936,6 +937,10 @@ a {
 }
 .scrim.k-scrim {
   background: rgba(0, 0, 0, 0.6);
+}
+.k-keyboard-scrim > .sheet.k-full {
+  max-height: 100%;
+  will-change: auto;
 }
 .sheet {
   position: relative;
@@ -1561,5 +1566,4 @@ a {
     backdrop-filter: none;
     background-color: rgba(28, 28, 32, .97);
   }
-  .motion-ok .k-page { animation: none; }
 }

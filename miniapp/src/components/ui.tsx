@@ -4,9 +4,32 @@ import { closeSheet, closeSheetNow, registerSheetClose } from "../lib/router";
 
 import { motionOk } from "../motion/tokens";
 
-export function Sheet({ children, label, cls = "k-sheet" }: { children: ComponentChildren; label: string; cls?: string }) {
+export function Sheet({ children, label, cls = "k-sheet", keyboardAware = false }: {
+  children: ComponentChildren;
+  label: string;
+  cls?: string;
+  keyboardAware?: boolean;
+}) {
   const ref = useRef<HTMLDivElement>(null);
   const scrim = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const overlay = scrim.current;
+    const viewport = window.visualViewport;
+    if (!keyboardAware || !overlay || !viewport) return;
+    const fit = () => {
+      // iOS can resize and pan the visual viewport without resizing position: fixed.
+      overlay.style.top = `${viewport.offsetTop}px`;
+      overlay.style.height = `${viewport.height}px`;
+    };
+    fit();
+    viewport.addEventListener("resize", fit);
+    viewport.addEventListener("scroll", fit);
+    return () => {
+      viewport.removeEventListener("resize", fit);
+      viewport.removeEventListener("scroll", fit);
+    };
+  }, [keyboardAware]);
+
   useEffect(() => {
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
@@ -38,8 +61,9 @@ export function Sheet({ children, label, cls = "k-sheet" }: { children: Componen
       slide(cur, height(), closeSheetNow);
     };
     if (animated) {
-      slide(height(), 0);
-      registerSheetClose(() => close());
+      // Keep the text input on-screen during focus and the keyboard's own entrance.
+      if (!keyboardAware) slide(height(), 0);
+      registerSheetClose(close);
     }
 
     let startY = 0;
@@ -112,10 +136,10 @@ export function Sheet({ children, label, cls = "k-sheet" }: { children: Componen
       el.removeEventListener("touchmove", move);
       el.removeEventListener("touchend", up);
     };
-  }, []);
+  }, [keyboardAware]);
 
   return (
-    <div class="scrim k-scrim" ref={scrim} onClick={(e) => e.target === e.currentTarget && closeSheet()}>
+    <div class={`scrim k-scrim${keyboardAware ? " k-keyboard-scrim" : ""}`} ref={scrim} onClick={(e) => e.target === e.currentTarget && closeSheet()}>
       <div class={`sheet ${cls}`} ref={ref} role="dialog" aria-modal="true" aria-label={label}>
         <div class="grabber" />
         {children}

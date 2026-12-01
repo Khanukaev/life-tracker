@@ -1,70 +1,14 @@
-/**
- * Screen entrance: cards visible on open appear one after another (stagger). Blocks below
- * the fold are left alone: animating them while the page scrolls gave every card its own
- * compositor layer and made scrolling stutter in Chrome. Content is final and clickable
- * from the first frame — only opacity/transform are animated on top.
- */
+import { DUR, EASE_OUT_CSS, motionOk } from "./tokens";
 
-import { motionOk } from "./tokens";
+let entrance: Animation | undefined;
 
-const MAX_STAGGER = 8;
-const WATCH_MS = 1500; // cached first paint → fresh data: animate what arrives right after open
-
-let mo: MutationObserver | null = null;
-let stopTimer: ReturnType<typeof setTimeout> | null = null;
-
-function blocks(root: Element): HTMLElement[] {
-  const main = root.querySelector(".main, .k-main");
-  const head = root.querySelector("header");
-  return [...(head ? [head] : []), ...(main ? Array.from(main.children) : [])] as HTMLElement[];
-}
-
-function prepare(els: HTMLElement[], startIndex: number): number {
-  let i = startIndex;
-  const vh = window.innerHeight;
-  for (const el of els) {
-    if (el.dataset.motion) continue;
-    const top = el.getBoundingClientRect().top;
-    el.dataset.motion = top < vh ? "enter" : "still";
-    if (top < vh) el.style.setProperty("--i", String(Math.min(i++, MAX_STAGGER)));
-  }
-  return i;
-}
-
-/** Call after a screen change. Safe to call when motion is off (does nothing). */
+/** Fade the new screen together, without measuring cards or animating data arriving later. */
 export function animateScreen(): void {
-  cleanup();
+  entrance?.cancel();
   if (!motionOk.value) return;
-  const root = document.querySelector(".page, .k-page");
-  if (!root) return;
-  let next = prepare(blocks(root), 0);
-
-  // Fresh data may arrive right after open, or the whole page may be swapped (a cached
-  // screen → the loaded one, another day): new blocks get the same entrance.
-  let page: Element = root;
-  let main = root.querySelector(".main, .k-main");
-  mo = new MutationObserver(() => {
-    const r = document.querySelector(".page, .k-page");
-    if (!r) return;
-    if (r !== page) {
-      page = r;
-      next = 0;
-    }
-    const m = r.querySelector(".main, .k-main");
-    if (m && m !== main) mo?.observe(m, { childList: true });
-    main = m;
-    next = prepare(blocks(r), next);
-  });
-  const app = document.getElementById("app");
-  if (app) mo.observe(app, { childList: true });
-  if (main) mo.observe(main, { childList: true });
-  stopTimer = setTimeout(() => mo?.disconnect(), WATCH_MS);
-}
-
-function cleanup() {
-  mo?.disconnect();
-  if (stopTimer) clearTimeout(stopTimer);
-  mo = null;
+  const page = document.querySelector<HTMLElement>(".k-page");
+  entrance = page?.animate?.([{ opacity: 0.78 }, { opacity: 1 }],
+    { duration: DUR.fast * 1000, easing: EASE_OUT_CSS });
 }
 
 /** Screen changes update the DOM immediately. (View Transitions were tried and dropped:

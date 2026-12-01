@@ -2,7 +2,7 @@
  * same form filled in to edit (EditTask). The cursor is in the name at once; «Готово» stays
  * inactive until there is a name; no time = the app puts the task into a fitting energy zone. */
 
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { ComponentChildren } from "preact";
 import { Sheet } from "../components/ui";
 import { Chevron } from "../components/icons";
@@ -164,7 +164,7 @@ function Form({ task, habit, field }: { task?: Task; habit?: Habit; field?: AddP
   const [hRemind, setHRemind] = useState<string | null>(habit?.remind_at ?? null);
 
   const input = useRef<HTMLInputElement>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!editing) input.current?.focus({ preventScroll: true });
   }, []);
 
@@ -315,7 +315,7 @@ function Form({ task, habit, field }: { task?: Task; habit?: Habit; field?: AddP
     );
   }
   return (
-    <Sheet label={editing ? (task ? "Изменить задачу" : "Изменить привычку") : "Новое дело"} cls="k-full">
+    <Sheet label={editing ? (task ? "Изменить задачу" : "Изменить привычку") : "Новое дело"} cls="k-full" keyboardAware>
       <div class="k-formhead">
         <button style={{ color: "#aeaeb2" }} onClick={closeSheet}>
           Отмена

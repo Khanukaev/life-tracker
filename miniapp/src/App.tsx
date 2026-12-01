@@ -14,15 +14,18 @@ import { PlanScreen } from "./screens/Plan";
 import { AboutScreen, ProfileScreen } from "./screens/Profile";
 import { ResultsHabits, ResultsScreen, ResultsSleep, ResultsTasks } from "./screens/Results";
 import { TodayScreen } from "./screens/Today";
+import { AddSheet } from "./sheets/AddSheet";
 
-// Sheets are split into their own chunk: not needed for the first paint.
+// The add form must mount in the tap handler to open the keyboard on iOS.
+// Other sheets can wait for their own chunk.
 const Sheets = lazy(() => import("./sheets"));
 
 export function App() {
   const me = resource<Me>("/me").value.data;
   const scr = current.value;
+  const activeSheet = sheet.value;
   const screenKey = `${tab.value}|${scr?.name ?? ""}|${scr?.params?.id ?? ""}|${dayDate.value ?? ""}|${dayMode.value}|${period.value}|${me?.onboarded}`;
-  // Before the new screen is painted (layout effect, not rAF): mark which cards stagger in.
+  // Start the entrance before the new screen is painted.
   useLayoutEffect(() => {
     animateScreen();
   }, [screenKey]);
@@ -63,7 +66,14 @@ export function App() {
     <>
       {body}
       <TabBar hint={hint} />
-      {sheet.value && (
+      {activeSheet?.kind === "add" ? (
+        <AddSheet
+          key={JSON.stringify(activeSheet.props)}
+          taskId={activeSheet.props.taskId}
+          habitId={activeSheet.props.habitId}
+          field={activeSheet.props.field}
+        />
+      ) : activeSheet && (
         <Suspense fallback={null}>
           <Sheets />
         </Suspense>

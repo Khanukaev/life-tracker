@@ -1,7 +1,6 @@
 /** All bottom sheets (loaded lazily: not part of the first screen bundle). */
 
 import { sheet } from "../lib/router";
-import { AddSheet } from "./AddSheet";
 import { AssignSheet } from "./AssignSheet";
 import { EnergySheet } from "./EnergySheet";
 import { NoteSheet } from "./NoteSheet";
@@ -13,7 +12,7 @@ export default function Sheets() {
   const key = JSON.stringify(s.props);
   switch (s.kind) {
     case "add":
-      return <AddSheet key={key} taskId={s.props.taskId} habitId={s.props.habitId} field={s.props.field} />;
+      return null;
     case "energy":
       return <EnergySheet key={key} />;
     case "sleep":
