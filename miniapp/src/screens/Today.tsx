@@ -6,7 +6,7 @@ import { Row, type RowItem } from "../components/Row";
 import { countNorm } from "../domain/score";
 import { applyPlan, dayKey, nextValue, OVERDUE_KEY, scheduleLabel, setHabitValue, toggleTask } from "../lib/actions";
 import { holds } from "../lib/fold";
-import { addDays, dur, hhmm, toMin } from "../lib/format";
+import { addDays, dur, hhmm, plural, toMin } from "../lib/format";
 import { canEdit, online } from "../lib/net";
 import { dayDate, dayMode, goTab, openDay, openSheet, push } from "../lib/router";
 import { refresh, resource } from "../lib/store";
@@ -280,7 +280,7 @@ function ScoreBlock({ d, habits, empty }: { d: DayView; habits: HabitRow[]; empt
               <i key={i} class={i < on ? "on" : ""} style={i < on && barGlow ? { boxShadow: barGlow } : undefined} />
             ))}
           </span>
-          <span class="k-cap k-n">{empty ? "пока пусто" : `${done} из ${total} дел`}</span>
+          <span class="k-cap k-n">{empty ? "пока пусто" : `${done} из ${total} ${plural(total, "дела", "дел", "дел")}`}</span>
         </div>
       </div>
     </section>

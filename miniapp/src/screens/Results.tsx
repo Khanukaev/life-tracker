@@ -4,7 +4,7 @@ import type { ComponentChildren } from "preact";
 import { Chevron, ClaudeLogo } from "../components/icons";
 import { splitSummary } from "../components/Markdown";
 import { toggleTask, updateHabit } from "../lib/actions";
-import { addDays, hhmm, parseDate, plural, relDay } from "../lib/format";
+import { addDays, dur, hhmm, parseDate, plural, relDay, shortDate } from "../lib/format";
 import { haptic } from "../lib/haptic";
 import { canEdit, online } from "../lib/net";
 import { goTab, openSheet, period, push } from "../lib/router";
@@ -16,6 +16,7 @@ const GREEN = "#69ff79";
 const GREY = "rgba(255,255,255,0.12)";
 const MONTH_NOM = ["январь", "февраль", "март", "апрель", "май", "июнь", "июль", "август", "сентябрь", "октябрь", "ноябрь", "декабрь"];
 const MONTH_GEN = ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"];
+const MONTH_PREP = ["январе", "феврале", "марте", "апреле", "мае", "июне", "июле", "августе", "сентябре", "октябре", "ноябре", "декабре"];
 const WD = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"];
 const WD_FULL = ["воскресенье", "понедельник", "вторник", "среда", "четверг", "пятница", "суббота"];
 
@@ -131,9 +132,10 @@ function spark(vals: number[], w: number, h: number): { d: string; last: [number
 }
 
 const sign = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : "±0");
-const nights = (n: number) => `${n} ${plural(n, "ночь", "ночи", "ночей")}`;
 const daysW = (n: number) => `${n} ${plural(n, "день", "дня", "дней")}`;
-const prevGen = (r: ResultsView) => (r.period === "week" ? "прошлой недели" : MONTH_GEN[parseDate(addDays(r.start, -1)).getUTCMonth()]!);
+const previousPeriod = (r: ResultsView) =>
+  r.period === "week" ? "на прошлой неделе" : `в ${MONTH_PREP[parseDate(addDays(r.start, -1)).getUTCMonth()]}`;
+const previousDative = (r: ResultsView) => r.period === "week" ? "прошлой неделе" : r.prev_name;
 
 /** Day cells of the period: leading blanks for a month, future days faint. */
 function periodCells(r: ResultsView): ({ ok: boolean | null; future?: boolean } | null)[] {
@@ -239,6 +241,9 @@ function ResultsBody({ r }: { r: ResultsView }) {
   const W = r.period === "week";
   const trend = r.trend.filter((x): x is number => x != null);
   const t = trend.length > 1 ? spark(trend, 124, 36) : null;
+  const trendUnit = W
+    ? plural(trend.length, "неделю", "недели", "недель")
+    : plural(trend.length, "месяц", "месяца", "месяцев");
   const review = r.review;
   return (
     <>
@@ -251,12 +256,12 @@ function ResultsBody({ r }: { r: ResultsView }) {
           </span>
           <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: "4px", paddingBottom: "6px" }}>
             {t && (
-              <svg viewBox="0 0 132 40" role="img" aria-label={`Итог за ${trend.length} ${W ? "недель" : "месяцев"}`} style={{ width: 132, height: 40, overflow: "visible" }}>
+              <svg viewBox="0 0 132 40" role="img" aria-label={`Итоги за ${trend.length} ${trendUnit}`} style={{ width: 132, height: 40, overflow: "visible" }}>
                 <path d={t.d} fill="none" stroke="rgba(255,255,255,0.55)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
                 <circle cx={t.last[0].toFixed(1)} cy={t.last[1].toFixed(1)} r="4" fill="#f5f5f7" stroke="#000" stroke-width="2" />
               </svg>
             )}
-            {r.avg != null && r.prev_avg != null && <span class="k-cap k-n">{sign(r.avg - r.prev_avg)} к {r.prev_name}</span>}
+            {r.avg != null && r.prev_avg != null && <span class="k-cap k-n">{sign(r.avg - r.prev_avg)} п. п. к {previousDative(r)}</span>}
           </div>
         </div>
         <div class={`k-sum${review ? " claude" : ""}`} style={{ margin: "0 -4px", gap: 0, padding: 0, overflow: "hidden" }}>
@@ -493,8 +498,6 @@ function monthTicks(r: ResultsView, total: number): number[] {
   return [...base, ...(t >= 0 && t < total ? [t] : [])].sort((a, b) => a - b);
 }
 
-const sinceWord = (r: ResultsView, n: number, what: (n: number) => string) => (r.period === "week" ? `за ${what(n)}, с понедельника` : `за ${what(n)}`);
-
 export function ResultsSleep() {
   const settings = resource<Settings>("/settings").value.data;
   return (
@@ -503,10 +506,11 @@ export function ResultsSleep() {
       render={(r) => {
         const s = r.sleep;
         const W = r.period === "week";
-        let cap = sinceWord(r, s.n, nights);
+        let cap = s.n ? `${s.n} ${plural(s.n, "запись", "записи", "записей")} сна` : "Пока нет записей сна";
         if (!W && s.avg_bed != null && s.prev_avg_bed != null) {
           const d = s.avg_bed - s.prev_avg_bed;
-          cap = d === 0 ? `как в ${MONTH_GEN[parseDate(addDays(r.start, -1)).getUTCMonth()]}` : `на ${Math.abs(d)} ${plural(Math.abs(d), "минуту", "минуты", "минут")} ${d > 0 ? "позже" : "раньше"} ${prevGen(r)}`;
+          const n = Math.abs(d);
+          cap = d === 0 ? `Как ${previousPeriod(r)}` : `На ${n} ${plural(n, "минуту", "минуты", "минут")} ${d > 0 ? "позже" : "раньше"}, чем ${previousPeriod(r)}`;
         }
         const total = Math.round((parseDate(r.end).getTime() - parseDate(r.start).getTime()) / 86_400_000) + 1;
         const X = (i: number) => (W ? 20 + i * 46.67 : 8 + i * (304 / Math.max(1, total - 1)));
@@ -582,14 +586,14 @@ export function ResultsSleep() {
                     const isT = iso === r.today;
                     return (
                       <span key={i} style={{ position: "absolute", left: `${((X(i) / 320) * 100).toFixed(2)}%`, top: 10, transform: "translateX(-50%)", fontSize: "12px", color: isT ? "#f5f5f7" : iso > r.today ? "#48484a" : "#8e8e93", whiteSpace: "nowrap" }}>
-                        {isT ? "сег." : `${parseDate(iso).getUTCDate()} ${MONTH_GEN[parseDate(iso).getUTCMonth()]!.slice(0, 3)}`}
+                        {isT ? "сег." : shortDate(iso)}
                       </span>
                     );
                   })}
                 </div>
               )}
               <Stats
-                a={[s.avg_dur != null ? `${Math.floor(s.avg_dur / 60)} ч ${s.avg_dur % 60} м` : "—", "сон в среднем"]}
+                a={[s.avg_dur != null ? dur(s.avg_dur) : "—", "сон в среднем"]}
                 b={[s.avg_wake != null ? hhmm(s.avg_wake) : "—", "подъём в среднем"]}
               />
             </section>
@@ -611,7 +615,7 @@ export function ResultsHabits() {
         const h = r.habits;
         const W = r.period === "week";
         const daysIn = r.habits.days.length;
-        const cap = W ? sinceWord(r, daysIn, daysW) : h.pct != null && h.prev_pct != null ? `${sign(h.pct - h.prev_pct)} к ${r.prev_name}` : `за ${daysW(daysIn)}`;
+        const cap = W ? `за ${daysW(daysIn)}, с понедельника` : h.pct != null && h.prev_pct != null ? `${sign(h.pct - h.prev_pct)} п. п. к ${previousDative(r)}` : `за ${daysW(daysIn)}`;
         const weak = h.lines.find((l) => l.id === h.weak_id);
         const lead = (W ? 0 : (parseDate(r.start).getUTCDay() + 6) % 7);
         const total = Math.round((parseDate(r.end).getTime() - parseDate(r.start).getTime()) / 86_400_000) + 1;
@@ -681,7 +685,7 @@ export function ResultsHabits() {
                             {l.done}/{l.of}
                           </span>
                         </span>
-                        <span role="img" aria-label={`${l.name}: сделано ${l.done} дней из ${l.of}`} style={{ display: "grid", gridTemplateColumns: "repeat(7, 11px)", gap: "3px" }}>
+                        <span role="img" aria-label={`${l.name}: отмечено за ${daysW(l.done)} из ${l.of}`} style={{ display: "grid", gridTemplateColumns: "repeat(7, 11px)", gap: "3px" }}>
                           {Array.from({ length: lead }, (_, i) => <i key={`l${i}`} style={{ display: "block", width: 11, height: 11 }} />)}
                           {Array.from({ length: total }, (_, i) => {
                             const c = statusBg(l.cells[i] ?? "future");
@@ -761,7 +765,9 @@ export function ResultsTasks() {
       render={(r) => {
         const t = r.tasks;
         const d = t.prev_done != null ? t.done - t.prev_done : null;
-        const cap = d == null ? "" : d === 0 ? `как ${r.period === "week" ? "на прошлой неделе" : `в ${MONTH_GEN[parseDate(addDays(r.start, -1)).getUTCMonth()]!.replace(/я$/, "е")}`}` : `на ${Math.abs(d)} ${d > 0 ? "больше" : "меньше"} ${prevGen(r)}`;
+        const n = Math.abs(d ?? 0);
+        const cap = d == null ? "" : d === 0 ? `Столько же, сколько ${previousPeriod(r)}`
+          : `На ${n} ${plural(n, "задачу", "задачи", "задач")} ${d > 0 ? "больше" : "меньше"}, чем ${previousPeriod(r)}`;
         const groups: [string, [number, number]][] = [["Важные", t.important], ["Обычные", t.normal]];
         return (
           <>

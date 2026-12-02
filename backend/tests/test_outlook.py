@@ -7,6 +7,7 @@ from httpx import AsyncClient
 from lifetracker.db.session import get_sessionmaker
 from lifetracker.domain.enums import ReviewKind
 from lifetracker.services import reviews
+from tests.conftest import Clock, Login
 from tests.test_query_count import count_queries
 
 TODAY = "2026-11-22"  # a Sunday; FROZEN_NOW is 12:00 UTC, user time zone UTC
@@ -97,6 +98,7 @@ async def test_results_week_and_month(alice: AsyncClient) -> None:
     assert (t["done"], t["total"], t["important"], t["normal"]) == (0, 2, [0, 1], [0, 1])
     assert [x["title"] for x in t["overdue"]] == ["Big", "Small"]
     assert [x["title"] for x in t["inbox"]] == ["Inbox"]
+    assert t["lead"] == "Важные задачи: сделано **0 из 1**. Просрочены **2 задачи**."
     sl = w["sleep"]
     assert sl["n"] == 5
     assert sl["late"] == 5  # the norm is earlier than 00:45
@@ -104,12 +106,52 @@ async def test_results_week_and_month(alice: AsyncClient) -> None:
     assert sl["avg_dur"] == 435
     assert len(sl["nights"]) == 7
     assert sl["nights"][3] is None
+    assert sl["lead"].startswith("Отбой позже нормы: **5 ночей из 5**.")
 
     m = (await alice.get("/views/results?period=month")).json()
     assert m["label"] == "Ноябрь, 1–22"
     assert m["prev_name"] == "октябрю"
     assert len(m["trend"]) == 5
     assert m["review"] is None  # the week review is not a month review
+
+
+async def test_results_on_first_day_with_one_night(login: Login, clock: Clock) -> None:
+    clock.now = datetime(2026, 12, 1, 12, tzinfo=UTC)
+    alice = await login(1001, auth_date=clock.now)
+    url = "/views/results?period=month"
+    response = await alice.get(url)
+    assert response.is_success, response.text
+    empty = response.json()
+    assert empty["label"] == "1 декабря"
+    assert empty["sleep"]["lead"] == ""
+
+    for bed, timing in (("03:30", "позже нормы"), ("21:30", "в пределах нормы")):
+        response = await alice.put("/days/2026-12-01/sleep", json={"bed": bed, "wake": "08:00"})
+        assert response.is_success, response.text
+        view = (await alice.get(url)).json()
+        assert view["sleep"]["n"] == 1
+        assert view["sleep"]["lead"] == (
+            f"Отбой {timing}: **{bed}**. Пока есть только одна запись сна."
+        )
+
+
+async def test_results_agree_with_overdue_task_count(alice: AsyncClient) -> None:
+    expected = {
+        1: "Просрочена **1 задача**.",
+        2: "Просрочены **2 задачи**.",
+        5: "Просрочено **5 задач**.",
+        11: "Просрочено **11 задач**.",
+        21: "Просрочена **21 задача**.",
+        22: "Просрочены **22 задачи**.",
+    }
+    for count in range(1, max(expected) + 1):
+        response = await alice.post(
+            "/tasks", json={"title": f"Задача {count}", "date": "2026-11-20"}
+        )
+        assert response.is_success, response.text
+        if count in expected:
+            view = (await alice.get("/views/results?period=month")).json()
+            assert view["tasks"]["lead"] == expected[count]
 
 
 async def test_outlook_query_count_is_constant(alice: AsyncClient, bob: AsyncClient) -> None:

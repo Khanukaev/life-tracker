@@ -45,10 +45,6 @@ MONTH_DAT = (
     "январю", "февралю", "марту", "апрелю", "маю", "июню",
     "июлю", "августу", "сентябрю", "октябрю", "ноябрю", "декабрю",
 )  # fmt: skip
-MONTH_GEN = (
-    "января", "февраля", "марта", "апреля", "мая", "июня",
-    "июля", "августа", "сентября", "октября", "ноября", "декабря",
-)  # fmt: skip
 WEEKDAY_ACC = ("понедельник", "вторник", "среду", "четверг", "пятницу", "субботу", "воскресенье")
 
 
@@ -137,6 +133,8 @@ def _avg(xs: list[int]) -> int | None:
 
 def _label(period: str, start: date, end: date, upto: date) -> str:
     if period == "month":
+        if start == upto:
+            return f"{start.day} {MONTHS[start.month - 1]}"
         return f"{MONTH_NOM[start.month - 1]}, 1–{upto.day}"
     if start.month == end.month:
         return f"Неделя, {start.day}–{end.day} {MONTHS[end.month - 1]}"
@@ -195,17 +193,15 @@ def _habits_block(
     weak = min(closed, key=lambda ln: (ln.done / ln.of, -ln.of), default=None)
     if weak is not None and (weak is best or weak.done * 2 >= weak.of or weak.of < 2):
         weak = None
-    since = "с понедельника" if period == "week" else "за месяц"
+    since = "С понедельника" if period == "week" else "За месяц"
     lead = motto = weak_text = ""
     if best is not None:
-        lead = f"Ровнее всех **{best.name.lower()}**: {_days_word(best.done)} из {best.of}."
-        motto = f"{best.name} ты уже держишь."
+        lead = f"Привычка «**{best.name}**» отмечена за {_days_word(best.done)} из {best.of}."
+        motto = "Следующая отметка поможет держать ритм."
     if weak is not None:
-        lead += f" Проседает **{weak.name.lower()}**: {weak.done} из {weak.of}."
-        motto += f" Добавь к нему {weak.name.lower()}."
-        weak_text = f"{since.capitalize()} {_days_word(weak.done)} из {weak.of}."
-    elif best is not None:
-        motto += " Так держать."
+        lead += f" У привычки «**{weak.name}**» отметки за {_days_word(weak.done)} из {weak.of}."
+        motto = f"Удели внимание привычке «{weak.name}»."
+        weak_text = f"{since} отмечено: {_days_word(weak.done)} из {weak.of}."
     record_line = max(lines, key=lambda ln: ln.best, default=None)
     return HabitsBlock(
         pct=pct, prev_pct=prev_pct, days=dots, lines=lines, marks_done=marks_done,
@@ -216,9 +212,7 @@ def _habits_block(
     )  # fmt: skip
 
 
-def _tasks_block(
-    snap: Snapshot, start: date, upto: date, prev: tuple[date, date], prev_name: str
-) -> TasksBlock:
+def _tasks_block(snap: Snapshot, start: date, upto: date, prev: tuple[date, date]) -> TasksBlock:
     ctx = snap.ctx
     ts = [t for t in snap.tasks if t.date and start <= t.date <= upto]
     done = sum(t.done for t in ts)
@@ -233,20 +227,18 @@ def _tasks_block(
     imp_done = sum(t.done for t in imp)
     lead_parts = []
     if imp:
-        lead_parts.append(
-            "Все **важные** закрыл." if imp_done == len(imp)
-            else f"Из важных не закрыто **{len(imp) - imp_done}**."
-        )  # fmt: skip
+        lead_parts.append(f"Важные задачи: сделано **{imp_done} из {len(imp)}**.")
     if overdue:
         n = len(overdue)
-        lead_parts.append(f"Просрочено **{n} {plural(n, 'задача', 'задачи', 'задач')}**.")
+        verb = plural(n, "Просрочена", "Просрочены", "Просрочено")
+        lead_parts.append(f"{verb} **{n} {plural(n, 'задача', 'задачи', 'задач')}**.")
     elif ts:
         lead_parts.append("Просроченных нет.")
-    motto = (
-        f"Закрой {plural(len(overdue), 'этот хвост', 'эти хвосты', 'эти хвосты')} — "
-        "и период будет чистым."
-        if overdue else ("Важное не упускаешь." if imp and imp_done == len(imp) else "")
-    )  # fmt: skip
+    motto = ""
+    if overdue:
+        motto = "Заверши просроченную задачу." if len(overdue) == 1 else "Начни с самой давней."
+    elif imp and imp_done == len(imp):
+        motto = "Важное не упускаешь."
     return TasksBlock(
         done=done, total=len(ts), prev_done=prev_done,
         important=[imp_done, len(imp)], normal=[sum(t.done for t in nor), len(nor)],
@@ -256,9 +248,7 @@ def _tasks_block(
     )  # fmt: skip
 
 
-def _sleep_block(
-    snap: Snapshot, start: date, upto: date, prev: tuple[date, date], period: str
-) -> SleepBlock:
+def _sleep_block(snap: Snapshot, start: date, upto: date, prev: tuple[date, date]) -> SleepBlock:
     ctx = snap.ctx
     goal = js_round(planned_night(ctx.settings).bed)
     nights: list[NightOut | None] = []
@@ -280,13 +270,18 @@ def _sleep_block(
     lead = motto = ""
     if real:
         best = min(real, key=lambda n: n.bed)
-        if late == len(real):
-            lead = f"Все **{len(real)} {plural(len(real), 'ночь', 'ночи', 'ночей')}** позже нормы."
+        if len(real) == 1:
+            timing = "позже нормы" if late else "в пределах нормы"
+            lead = f"Отбой {timing}: **{fmt_hm(best.bed)}**. Пока есть только одна запись сна."
         elif late:
-            lead = f"Позже нормы **{late} {plural(late, 'ночь', 'ночи', 'ночей')} из {len(real)}**."
+            lead = (
+                f"Отбой позже нормы: **{late} "
+                f"{plural(late, 'ночь', 'ночи', 'ночей')} из {len(real)}**."
+            )
         else:
-            lead = "Все ночи **в норме**."
-        lead += f" Раньше всего — в {WEEKDAY_ACC[best.date.weekday()]}: **{fmt_hm(best.bed)}**."
+            lead = "Отбой **в пределах нормы** во всех записях."
+        if len(real) > 1:
+            lead += f" Раньше всего — в {WEEKDAY_ACC[best.date.weekday()]}: **{fmt_hm(best.bed)}**."
         motto = (
             f"Ляг сегодня до {fmt_hm(goal)} — завтра будет проще." if late * 2 >= len(real)
             else "Отбой держишь — энергия днём будет выше."
@@ -329,8 +324,8 @@ async def results_view(
     ) or any(t.done for t in snap.tasks if t.date and start <= t.date <= upto)
 
     habits = _habits_block(snap, start, upto, prev, period)
-    tasks = _tasks_block(snap, start, upto, prev, prev_name)
-    sleep = _sleep_block(snap, start, upto, prev, period)
+    tasks = _tasks_block(snap, start, upto, prev)
+    sleep = _sleep_block(snap, start, upto, prev)
 
     kind = ReviewKind.WEEK if period == "week" else ReviewKind.MONTH
     review = await session.scalar(
@@ -343,23 +338,23 @@ async def results_view(
     note = await notes.get_note(session, user_id, NoteKind(period), start)
     token = await mcp_tokens.active_token(session, user_id)
 
-    word = "прошлой недели" if period == "week" else MONTH_GEN[p_start.month - 1]
+    comparison = "на прошлой неделе" if period == "week" else "в прошлом месяце"
     lead = ""
     if avg is not None and prev_avg is not None:
         if avg > prev_avg + 2:
-            lead = f"Лучше {word}."
+            lead = f"Средний итог выше, чем {comparison}."
         elif avg < prev_avg - 2:
-            lead = f"Ниже {word}."
+            lead = f"Средний итог ниже, чем {comparison}."
         else:
-            lead = f"Почти как {'на прошлой неделе' if period == 'week' else 'в прошлом месяце'}."
+            lead = f"Средний итог почти такой же, как {comparison}."
     drags = []
     if sleep.n and sleep.late * 2 >= sleep.n:
         drags.append("поздние отбои")
     weak = next((ln for ln in habits.lines if ln.id == habits.weak_id), None)
     if weak is not None and not (weak.type == "bedtime" and drags):
-        drags.append(weak.name.lower())
+        drags.append(f"привычка «{weak.name}»")
     if drags:
-        lead += f" Вниз тянут {' и '.join(drags)}."
+        lead += f" Что повлияло на итог: {' и '.join(drags)}."
     if avg is None:
         motto = "Начни с одного дела сегодня."
     elif avg >= 80:
