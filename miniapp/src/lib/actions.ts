@@ -353,17 +353,6 @@ export async function saveNote(kind: "week" | "month", anchor: string, text: str
   return true;
 }
 
-/** «Перенести на завтра»: one tap, no form. */
-export async function postponeTask(task: Task): Promise<void> {
-  const from = task.date;
-  const to = addDays(from && from >= today() ? from : today(), 1);
-  const ok = await updateTask(task, { date: to });
-  if (ok) {
-    haptic.success();
-    toast(`Перенесено ${dayWord(to)}`, { icon: "check", undo: () => void updateTask({ ...task, date: to }, { date: from }) });
-  }
-}
-
 export function deleteTask(task: Pick<Task, "id" | "title">): void {
   if (!canEdit()) return;
   const rollbacks = [

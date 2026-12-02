@@ -69,7 +69,6 @@ export function App() {
       {activeSheet?.kind === "add" ? (
         <AddSheet
           key={JSON.stringify(activeSheet.props)}
-          taskId={activeSheet.props.taskId}
           habitId={activeSheet.props.habitId}
           field={activeSheet.props.field}
         />

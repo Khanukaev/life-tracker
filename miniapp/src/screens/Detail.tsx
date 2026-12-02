@@ -3,7 +3,7 @@
 import type { ComponentChildren } from "preact";
 import { Chevron, ClaudeLogo } from "../components/icons";
 import { countNorm, countStep } from "../domain/score";
-import { createdLabel, deleteHabit, deleteTask, postponeTask, scheduleLabel, setHabitValue, toggleTask, updateTask, today } from "../lib/actions";
+import { createdLabel, deleteHabit, deleteTask, scheduleLabel, setHabitValue, toggleTask, updateTask, today } from "../lib/actions";
 import { addDays, durLabel, parseDate, plural, relDay } from "../lib/format";
 import { canEdit } from "../lib/net";
 import { openSheet, pop } from "../lib/router";
@@ -11,7 +11,7 @@ import { entry, keysWith, resource } from "../lib/store";
 import type { DayView, Habit, HabitRow, ReviewView, Task } from "../lib/types";
 import { bedResult } from "./Today";
 
-function DetailHead({ title, sub }: { title: string; sub: string }) {
+function DetailHead({ title, sub }: { title: ComponentChildren; sub: string }) {
   return (
     <header class="k-head">
       <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
@@ -54,11 +54,22 @@ export function TaskDetail({ id }: { id: string }) {
   const remote = resource<Task>(`/tasks/${id}`).value.data;
   const t = remote ?? findTask(id);
   if (!t) return <Page>{null}</Page>;
-  const edit = () => canEdit() && openSheet("add", { taskId: id });
   const when = t.date ? relDay(t.date, today()).toLowerCase() : "без даты";
   return (
     <Page>
-      <DetailHead title={t.title} sub="Задача" />
+      <DetailHead sub="Задача" title={
+        <input key={t.title} class="k-detail-title" aria-label="Название задачи"
+          defaultValue={t.title} maxLength={200} enterKeyHint="done"
+          onKeyDown={(e) => {
+            if (e.key === "Enter") e.currentTarget.blur();
+          }}
+          onBlur={(e) => {
+            const input = e.currentTarget;
+            const title = input.value.trim();
+            input.value = t.title;
+            if (title && title !== t.title) void updateTask(t, { title });
+          }} />
+      } />
       <main class="k-main">
         {(t.important || t.fresh) && (
           <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
@@ -91,6 +102,15 @@ export function TaskDetail({ id }: { id: string }) {
             </select>
           </label>
         </section>
+        <section class="k-card clip">
+          {([["Важное", "important"], ["Нужна свежая голова", "fresh"]] as const).map(([label, field]) => (
+            <div class="k-lr" key={field}>
+              <span class="t">{label}</span>
+              <button class="k-switch" role="switch" aria-label={label} aria-checked={t[field]}
+                onClick={() => void updateTask(t, { [field]: !t[field] })}><i /></button>
+            </div>
+          ))}
+        </section>
         {t.description && (
           <p class="k-cap" style={{ margin: "0 4px", fontSize: "15px", lineHeight: "20px", whiteSpace: "pre-wrap" }}>
             {t.description}
@@ -103,8 +123,6 @@ export function TaskDetail({ id }: { id: string }) {
           </div>
         )}
         <section class="k-card clip">
-          <LinkRow title="Изменить" onClick={edit} chevron={false} />
-          <LinkRow title="Перенести на завтра" onClick={() => void postponeTask(t)} chevron={false} />
           <LinkRow
             title="Удалить"
             danger

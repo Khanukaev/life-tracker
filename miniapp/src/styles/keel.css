@@ -125,6 +125,20 @@ a {
   font-size: 28px;
   line-height: 35px;
 }
+.k-h1:has(.k-detail-title) {
+  min-width: 0;
+  width: 100%;
+}
+.k-detail-title {
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 0;
+  background: transparent;
+  font: inherit;
+  letter-spacing: inherit;
+}
 .k-energy {
   height: 44px;
   display: flex;

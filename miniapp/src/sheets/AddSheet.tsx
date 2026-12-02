@@ -1,5 +1,5 @@
 /** «+» form: a new task or habit (AddFull / AddHabit / AddHabitCycle / AddEmptyName) and the
- * same form filled in to edit (EditTask). The cursor is in the name at once; «Готово» stays
+ * field sheets for habit settings. The cursor is in the name at once; «Готово» stays
  * inactive until there is a name; no time = the app puts the task into a fitting energy zone. */
 
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
@@ -7,14 +7,13 @@ import type { ComponentChildren } from "preact";
 import { Sheet } from "../components/ui";
 import { Chevron } from "../components/icons";
 import {
-  createHabit, createTask, deleteHabit, deleteTask, dueOn, today, updateHabit, updateTask,
+  createHabit, createTask, deleteHabit, dueOn, today, updateHabit,
   type HabitDraft, type TaskDraft,
 } from "../lib/actions";
 import { addDays, durLabel, parseDate, shortDate } from "../lib/format";
 import { closeSheet, closeSheetNow, current, pop } from "../lib/router";
 import { resource } from "../lib/store";
-import type { Habit, Schedule, Task } from "../lib/types";
-import { findTask } from "../screens/Detail";
+import type { Habit, Schedule } from "../lib/types";
 
 const DURATIONS = [5, 15, 30, 45, 60, 90, 120, 180] as const;
 const WD = ["вс", "пн", "вт", "ср", "чт", "пт", "сб"];
@@ -131,29 +130,28 @@ function cycleIndex(s: Schedule | undefined, t: string, len: number): number {
   return ((days % len) + len) % len;
 }
 
-type AddProps = { taskId?: string; habitId?: string; field?: "schedule" | "norm" | "reminder" };
-export function AddSheet({ taskId, habitId, field }: AddProps) {
-  const task: Task | undefined = taskId ? resource<Task>(`/tasks/${taskId}`).value.data ?? findTask(taskId) : undefined;
+type AddProps = { habitId?: string; field?: "schedule" | "norm" | "reminder" };
+export function AddSheet({ habitId, field }: AddProps) {
   const habit: Habit | undefined = habitId ? resource<Habit[]>("/habits").value.data?.find((h) => h.id === habitId) : undefined;
-  if ((taskId && !task) || (habitId && !habit)) return <Sheet label="Загрузка">Загрузка…</Sheet>;
-  return <Form task={task} habit={habit} field={field} />;
+  if (habitId && !habit) return <Sheet label="Загрузка">Загрузка…</Sheet>;
+  return <Form habit={habit} field={field} />;
 }
 
-function Form({ task, habit, field }: { task?: Task; habit?: Habit; field?: AddProps["field"] }) {
+function Form({ habit, field }: { habit?: Habit; field?: AddProps["field"] }) {
   const t0 = today();
-  const editing = !!(task || habit);
+  const editing = !!habit;
 
   const [type, setType] = useState<"task" | "habit">(habit ? "habit" : "task");
   const [switched, setSwitched] = useState(false); // animate the fields only on a switch, not on open
-  const [name, setName] = useState(task?.title ?? habit?.name ?? "");
+  const [name, setName] = useState(habit?.name ?? "");
   // task
-  const [date, setDate] = useState<string | null>(task ? task.date : t0);
-  const [time, setTime] = useState<string | null>(task?.start_time ?? null);
-  const [durMin, setDur] = useState(task?.duration_min ?? 30);
+  const [date, setDate] = useState<string | null>(t0);
+  const [time, setTime] = useState<string | null>(null);
+  const [durMin, setDur] = useState(30);
   const [durOpen, setDurOpen] = useState(false);
-  const [remind, setRemind] = useState<string | null>(task?.remind_at ?? null);
-  const [important, setImportant] = useState(task?.important ?? false);
-  const [fresh, setFresh] = useState(task?.fresh ?? false);
+  const [remind, setRemind] = useState<string | null>(null);
+  const [important, setImportant] = useState(false);
+  const [fresh, setFresh] = useState(false);
   // habit
   const [freq, setFreq] = useState<Schedule["kind"]>(habit?.schedule.kind ?? "daily");
   const initialPat = habit?.schedule.pattern ? habit.schedule.pattern.split("").map(Number) : [1, 0, 1, 1, 0];
@@ -184,7 +182,7 @@ function Form({ task, habit, field }: { task?: Task; habit?: Habit; field?: AddP
         title: trimmed, date, start_time: date ? time : null, duration_min: durMin,
         important, fresh, remind_at: remind,
       };
-      saved = task ? await updateTask(task, draft) : await createTask(draft);
+      saved = await createTask(draft);
     } else {
       const config = kind === "count" ? { norm, step: 1 } : {};
       if (habit) {
@@ -200,10 +198,9 @@ function Form({ task, habit, field }: { task?: Task; habit?: Habit; field?: AddP
 
   const remove = () => {
     closeSheetNow();
-    if (task) deleteTask(task);
-    else if (habit) deleteHabit(habit);
+    if (habit) deleteHabit(habit);
     const scr = current.value;
-    if (scr && (scr.name === "task" || scr.name === "habit") && scr.params?.id === (task?.id ?? habit?.id)) pop();
+    if (scr?.name === "habit" && scr.params?.id === habit?.id) pop();
   };
 
   const weeks = Array.from({ length: 14 }, (_, k) => ({
@@ -315,7 +312,7 @@ function Form({ task, habit, field }: { task?: Task; habit?: Habit; field?: AddP
     );
   }
   return (
-    <Sheet label={editing ? (task ? "Изменить задачу" : "Изменить привычку") : "Новое дело"} cls="k-full" keyboardAware>
+    <Sheet label={editing ? "Изменить привычку" : "Новое дело"} cls="k-full" keyboardAware>
       <div class="k-formhead">
         <button style={{ color: "#aeaeb2" }} onClick={closeSheet}>
           Отмена
@@ -427,11 +424,6 @@ function Form({ task, habit, field }: { task?: Task; habit?: Habit; field?: AddP
             <Switch label="Важное" sub="поднимется наверх списка" on={important} onChange={setImportant} />
             <Switch label="Нужна свежая голова" sub="поставим на пик энергии" on={fresh} onChange={setFresh} />
           </Card>
-          {task && (
-            <button class="k-btnreset k-card" style={{ display: "flex", alignItems: "center", justifyContent: "center", minHeight: "52px", fontSize: "16px", flex: "none" }} onClick={remove}>
-              Удалить задачу
-            </button>
-          )}
         </>
       ) : (
         <>
