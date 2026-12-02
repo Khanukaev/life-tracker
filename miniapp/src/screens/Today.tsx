@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "preact/hooks";
 import { BOLT, CHECK, Chevron, ClaudeLogo, FoldCheck, Moon } from "../components/icons";
 import { Row, type RowItem } from "../components/Row";
 import { countNorm } from "../domain/score";
+import { placeUntimed } from "../domain/timeline";
 import { applyPlan, dayKey, nextValue, OVERDUE_KEY, scheduleLabel, setHabitValue, toggleTask } from "../lib/actions";
 import { holds } from "../lib/fold";
 import { addDays, dur, hhmm, plural, toMin } from "../lib/format";
@@ -526,12 +527,15 @@ function DayHours({ d, habits, remindOf, settings }: { d: DayView; habits: Habit
   // Items with a time keep it; the rest the app places into a fitting energy zone
   // (a task that needs a fresh head goes to the peak).
   const timed: HourItem[] = [];
-  const free: (HourItem & { zone: string })[] = [];
+  const free: (HourItem & { zone: string; row: RowItem })[] = [];
   for (const t of d.tasks) {
     const it: HourItem = { id: t.id, title: t.title, start: 0, dur: t.duration_min || 30, done: t.done, important: t.important, tick: () => toggleTask(t), open: () => push("task", { id: t.id }) };
     const s = night(t.start_time);
     if (s != null) timed.push({ ...it, start: s });
-    else free.push({ ...it, zone: t.fresh ? "focus" : "steady" });
+    else free.push({
+      ...it, zone: t.fresh ? "focus" : "steady",
+      row: { kind: "check", title: t.title, meta: taskMeta(t), done: it.done, alert: t.important },
+    });
   }
   for (const h of habits) {
     if (h.type === "bedtime") continue;
@@ -542,16 +546,27 @@ function DayHours({ d, habits, remindOf, settings }: { d: DayView; habits: Habit
     };
     const s = night(remindOf.get(h.id) ?? null);
     if (s != null) timed.push({ ...it, start: s });
-    else free.push({ ...it, zone: "steady" });
+    else free.push({
+      ...it, zone: "steady",
+      row: { kind: h.type, title: h.name, meta: habitMeta(h, d), done: it.done, regular: true },
+    });
   }
-  const nowMin = d.relation === "today" && d.now_min != null ? Math.ceil(d.now_min / 5) * 5 : 0;
-  const cursor = new Map<string, number>();
-  for (const it of free) {
-    const zones = tl.zones.filter((z) => z.zone === it.zone && z.end > nowMin);
-    const z = zones[0] ?? tl.zones.find((x) => x.end > nowMin) ?? tl.zones[0];
-    const at = Math.max(cursor.get(z?.zone ?? "") ?? 0, z ? Math.max(z.start, nowMin) : nowMin || tl.wake);
-    timed.push({ ...it, start: at });
-    cursor.set(z?.zone ?? "", at + it.dur + 5);
+  const starts = placeUntimed(tl, d.relation === "today" ? d.now_min : null, free);
+  const unslotted: Entry[] = [];
+  for (const [i, it] of free.entries()) {
+    const start = starts[i]!;
+    if (start != null) {
+      timed.push({ ...it, start });
+    } else {
+      unslotted.push({
+        id: it.id,
+        item: it.row,
+        closed: it.done,
+        counts: it.done,
+        tick: it.tick,
+        open: it.open,
+      });
+    }
   }
   const bedtime = habits.find((h) => h.type === "bedtime");
   if (bedtime && settings) {
@@ -575,6 +590,8 @@ function DayHours({ d, habits, remindOf, settings }: { d: DayView; habits: Habit
     .filter((z) => z.e > z.s);
 
   return (
+    <>
+    {unslotted.length > 0 && <FoldCard title="Без времени" entries={unslotted} />}
     <section aria-label="День по часам" class="k-hours" style={{ height: `${height}px` }}>
       {d.sleep && (
         <div aria-label="Сон этой ночью" style={{ position: "absolute", left: 0, right: 0, top: 0, height: "72px" }}>
@@ -657,7 +674,7 @@ function DayHours({ d, habits, remindOf, settings }: { d: DayView; habits: Habit
                   <span class="t" style={{ color: it.done ? "#8e8e93" : "#f5f5f7" }}>
                     {it.title}
                   </span>
-                  <span class="m k-n">{it.meta ?? `${hhmm(it.start)}–${hhmm(it.start + it.dur)} · ${zoneName(it.start)}`}</span>
+                  <span class="m k-n">{it.meta ?? [`${hhmm(it.start)}–${hhmm(it.start + it.dur)}`, zoneName(it.start)].filter(Boolean).join(" · ")}</span>
                 </button>
               </div>
             ))}
@@ -665,6 +682,7 @@ function DayHours({ d, habits, remindOf, settings }: { d: DayView; habits: Habit
         ))}
       </div>
     </section>
+    </>
   );
 }
 
