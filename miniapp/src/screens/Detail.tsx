@@ -11,13 +11,16 @@ import { entry, keysWith, resource } from "../lib/store";
 import type { DayView, Habit, HabitRow, ReviewView, Task } from "../lib/types";
 import { bedResult } from "./Today";
 
-function DetailHead({ title, sub }: { title: ComponentChildren; sub: string }) {
+function DetailHead({ title, sub, tags }: { title: ComponentChildren; sub: string; tags?: ComponentChildren }) {
   return (
     <header class="k-head">
       <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
         <h1 class="k-h1 detail">{title}</h1>
       </div>
-      <p class="k-sub">{sub}</p>
+      <div class="k-sub" style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+        <span>{sub}</span>
+        {tags}
+      </div>
     </header>
   );
 }
@@ -57,7 +60,12 @@ export function TaskDetail({ id }: { id: string }) {
   const when = t.date ? relDay(t.date, today()).toLowerCase() : "без даты";
   return (
     <Page>
-      <DetailHead sub="Задача" title={
+      <DetailHead sub="Задача" tags={
+        <>
+          {t.important && <span class="k-tag red">Важное</span>}
+          {t.fresh && <span class="k-tag">Свежая голова</span>}
+        </>
+      } title={
         <input key={t.title} class="k-detail-title" aria-label="Название задачи"
           defaultValue={t.title} maxLength={200} enterKeyHint="done"
           onKeyDown={(e) => {
@@ -71,12 +79,6 @@ export function TaskDetail({ id }: { id: string }) {
           }} />
       } />
       <main class="k-main">
-        {(t.important || t.fresh) && (
-          <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
-            {t.important && <span class="k-tag red">Важное</span>}
-            {t.fresh && <span class="k-tag">Свежая голова</span>}
-          </div>
-        )}
         <button class={`k-btn${t.done ? " ghost" : ""}`} onClick={() => toggleTask(t)}>
           {t.done ? "Снять отметку" : "Отметить выполненной"}
         </button>

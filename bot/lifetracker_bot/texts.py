@@ -1,12 +1,12 @@
 """Message texts and keyboards. Pure functions: easy to test without Telegram."""
 
-from datetime import date
+from datetime import date, time
 from html import escape
 
 from aiogram.filters.callback_data import CallbackData
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
 
-from lifetracker.domain.dates import fmt_date
+from lifetracker.domain.dates import MONTHS, fmt_date
 from lifetracker.services.reminders import Evening, HabitReminder, Morning, TaskReminder
 
 MAX_HABIT_BUTTONS = 12  # a longer list is better marked in the app itself
@@ -55,6 +55,7 @@ def start_text(first_name: str) -> str:
         "Данные видишь только ты.\n\n"
         "Открой приложение кнопкой ниже — первая отметка займёт минуту. "
         "Напоминания приходят сюда, отмечать можно прямо из них.\n\n"
+        "Чтобы поставить задачу, напиши сюда, например: «Помыть посуду завтра в 18:00».\n\n"
         "/connect — подключить своего Claude"
     )
 
@@ -142,6 +143,22 @@ def week_note_kb(app_url: str) -> InlineKeyboardMarkup:
 def task_text(t: TaskReminder) -> str:
     at = f" · {t.start}" if t.start else ""
     return f"⏰ <b>{escape(t.title)}</b>{at}"
+
+
+def task_added_text(
+    title: str, day: date | None, start: time | None, remind: time | None, today: date
+) -> str:
+    text = f"Поставил задачу «{escape(title)}»"
+    if day is None:
+        return f"{text} без даты."
+    text += f" на {day.day} {MONTHS[day.month - 1]}"
+    if day.year != today.year:
+        text += f" {day.year} года"
+    if start is not None:
+        text += f" в {start:%H:%M}"
+    if remind is not None:
+        text += f". Напомню в {remind:%H:%M}"
+    return f"{text}."
 
 
 def task_kb(t: TaskReminder, app_url: str) -> InlineKeyboardMarkup:
