@@ -145,9 +145,7 @@ def task_text(t: TaskReminder) -> str:
     return f"⏰ <b>{escape(t.title)}</b>{at}"
 
 
-def task_added_text(
-    title: str, day: date | None, start: time | None, remind: time | None, today: date
-) -> str:
+def task_added_text(title: str, day: date | None, start: time | None, today: date) -> str:
     text = f"Поставил задачу «{escape(title)}»"
     if day is None:
         return f"{text} без даты."
@@ -156,8 +154,6 @@ def task_added_text(
         text += f" {day.year} года"
     if start is not None:
         text += f" в {start:%H:%M}"
-    if remind is not None:
-        text += f". Напомню в {remind:%H:%M}"
     return f"{text}."
 
 

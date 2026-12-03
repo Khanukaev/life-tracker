@@ -166,11 +166,8 @@ async def test_chat_adds_tasks_and_delivers_the_reminder(
         [task] = response.json()
         assert (task["title"], task["start_time"], task["remind_at"]) == expected
 
-    assert (
-        tg.sent()[0].text
-        == "Поставил задачу «Помыть посуду» на 23 ноября в 18:00. Напомню в 18:00."
-    )
-    assert "на 16 ноября 2027 года. Напомню в 12:00." in tg.sent()[3].text
+    assert tg.sent()[0].text == "Поставил задачу «Помыть посуду» на 23 ноября в 18:00."
+    assert tg.sent()[3].text == "Поставил задачу «Поздравить Пашу» на 16 ноября 2027 года."
     assert "&lt;чай&gt;» без даты." in tg.sent()[4].text
     assert (await alice.get("/tasks?view=inbox")).json()[0]["title"] == "Купить <чай>"
 

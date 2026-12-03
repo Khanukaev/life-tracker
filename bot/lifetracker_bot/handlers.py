@@ -90,9 +90,7 @@ def build_router(
                 return
             draft.id = uuid.uuid5(user_id, f"telegram-task:{msg.chat.id}:{msg.message_id}")
             task = await tasks.create_task(session, user_id, draft)
-        await msg.answer(
-            texts.task_added_text(task.title, task.date, task.start_time, task.remind_at, today)
-        )
+        await msg.answer(texts.task_added_text(task.title, task.date, task.start_time, today))
 
     @router.callback_query(texts.Mark.filter())
     async def mark(cb: CallbackQuery, callback_data: texts.Mark) -> None:
