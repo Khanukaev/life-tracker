@@ -197,8 +197,10 @@ def connect_text(token: str, mcp_url: str, replaced: bool) -> str:
         f"Адрес MCP-сервера: <code>{escape(mcp_url)}</code>\n\n"
         "Как подключить:\n"
         "1. Claude → Settings → Connectors → Add custom connector.\n"
-        "2. Вставь адрес сервера и токен.\n"
-        "3. Попроси: «посмотри мой Keel и разбери неделю».\n\n"
+        "2. Вставь адрес сервера. В Request headers добавь <code>Authorization</code> "
+        "со значением <code>Bearer</code>, пробелом и токеном. В режиме API key "
+        "выбери Send as → <code>Authorization: Bearer</code> и вставь сам токен.\n"
+        "3. Включи Keel в чате и попроси: «Посмотри мои задачи на сегодня».\n\n"
         "Подробная инструкция — в приложении: Итоги → Claude. "
         "Потерял токен или отдал кому-то — просто снова вызови /connect."
     )

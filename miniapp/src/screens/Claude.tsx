@@ -18,6 +18,7 @@ import { claudeAt } from "./Results";
 
 const CLAUDE_URL = "https://claude.ai";
 const CONNECTORS_URL = "https://claude.ai/settings/connectors";
+const CONNECTOR_AUTH = "В режиме API key выбери Send as → Authorization: Bearer и вставь ключ. Если настраиваешь Request headers вручную, укажи Authorization и добавь перед ключом Bearer с пробелом. Затем включи Keel в чате.";
 const MON = ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"];
 const MON_NOM = ["Январь", "Февраль", "Март", "Апрель", "Май", "Июнь", "Июль", "Август", "Сентябрь", "Октябрь", "Ноябрь", "Декабрь"];
 
@@ -136,7 +137,7 @@ function Connect() {
           </div>
           <Step n={1} title="Получи ключ доступа" text="Нажми кнопку ниже — появятся адрес и ключ" />
           <Step n={2} title="Открой claude.ai" text="Настройки → Коннекторы → Добавить свой коннектор" sep />
-          <Step n={3} title="Вставь адрес и ключ" text="Готово: в любом чате Claude увидит твой Keel" sep />
+          <Step n={3} title="Вставь адрес и настрой ключ" text={CONNECTOR_AUTH} sep />
         </section>
         <button class="k-btn" onClick={() => void issue(false)}>
           Получить ключ доступа
@@ -203,7 +204,7 @@ export function ClaudeTokenScreen() {
         <CopyField label="Ключ доступа" value={t.token} what="Ключ" />
         <section class="k-card clip">
           <Step n={2} title="Открой claude.ai" text="Настройки → Коннекторы → Добавить свой коннектор" />
-          <Step n={3} title="Вставь адрес и ключ" text="И включи коннектор «Keel» в чате" sep />
+          <Step n={3} title="Вставь адрес и настрой ключ" text={CONNECTOR_AUTH} sep />
         </section>
         <button class="k-btn" onClick={() => openLink(CONNECTORS_URL)}>
           Открыть claude.ai
@@ -235,7 +236,7 @@ export function ClaudeScreen() {
   const reviews = list.filter((r) => r.kind !== "plan");
   const latest = reviews.find((r) => r.kind === "week" || r.kind === "month") ?? reviews[0];
   const past = reviews.filter((r) => r !== latest).slice(0, 8);
-  const sub = status.last_used_at ? `Подключён. Заходил ${claudeAt(status.last_used_at)}` : "Подключён. Claude ещё не заходил";
+  const sub = status.last_used_at ? `Подключён. Заходил ${claudeAt(status.last_used_at)}` : "Ключ выдан. Успешных подключений ещё нет";
   const ask = () => {
     const text = q.trim();
     if (!text) return;
