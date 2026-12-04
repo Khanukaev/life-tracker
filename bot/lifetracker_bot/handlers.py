@@ -22,8 +22,10 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from lifetracker.core.config import Settings
 from lifetracker.core.errors import DomainValidationError, NotFoundError
 from lifetracker.core.security import TelegramUser
-from lifetracker.services import mcp_tokens, reminders, users
+from lifetracker.services import mcp_tokens, reminders, tasks, users
+from lifetracker.services.clock import user_now
 from lifetracker_bot import texts
+from lifetracker_bot.task_input import parse_task
 
 log = structlog.get_logger()
 
@@ -73,6 +75,22 @@ def build_router(
         await msg.answer(
             texts.connect_text(token, settings.mcp_url, had_token), protect_content=True
         )
+
+    @router.message(F.chat.type == "private", F.text, ~F.text.startswith("/"))
+    async def add_task(msg: Message) -> None:
+        if msg.text is None or msg.from_user is None:
+            return
+        async with sessions() as session:
+            user_id = await ensure_user(session, msg)
+            today = (await user_now(session, user_id, now())).day
+            try:
+                draft = parse_task(msg.text, today)
+            except ValueError as error:
+                await msg.answer(str(error), parse_mode=None)
+                return
+            draft.id = uuid.uuid5(user_id, f"telegram-task:{msg.chat.id}:{msg.message_id}")
+            task = await tasks.create_task(session, user_id, draft)
+        await msg.answer(texts.task_added_text(task.title, task.date, task.start_time, today))
 
     @router.callback_query(texts.Mark.filter())
     async def mark(cb: CallbackQuery, callback_data: texts.Mark) -> None:

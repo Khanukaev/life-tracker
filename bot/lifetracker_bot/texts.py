@@ -1,12 +1,12 @@
 """Message texts and keyboards. Pure functions: easy to test without Telegram."""
 
-from datetime import date
+from datetime import date, time
 from html import escape
 
 from aiogram.filters.callback_data import CallbackData
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
 
-from lifetracker.domain.dates import fmt_date
+from lifetracker.domain.dates import MONTHS, fmt_date
 from lifetracker.services.reminders import Evening, HabitReminder, Morning, TaskReminder
 
 MAX_HABIT_BUTTONS = 12  # a longer list is better marked in the app itself
@@ -55,6 +55,7 @@ def start_text(first_name: str) -> str:
         "Данные видишь только ты.\n\n"
         "Открой приложение кнопкой ниже — первая отметка займёт минуту. "
         "Напоминания приходят сюда, отмечать можно прямо из них.\n\n"
+        "Чтобы поставить задачу, напиши сюда, например: «Помыть посуду завтра в 18:00».\n\n"
         "/connect — подключить своего Claude"
     )
 
@@ -69,7 +70,7 @@ def _score_line(e: Evening) -> str:
 
 
 def evening_text(e: Evening) -> str:
-    parts = [f"🌙 <b>Итог дня</b> · {fmt_date(e.day)}", _score_line(e)]
+    parts = [f"🌙 <b>День подходит к концу</b> · {fmt_date(e.day)}", _score_line(e)]
     if e.total_habits:
         parts.append(f"Привычки: {e.done_habits} из {e.total_habits}")
     if e.habits:
@@ -144,6 +145,18 @@ def task_text(t: TaskReminder) -> str:
     return f"⏰ <b>{escape(t.title)}</b>{at}"
 
 
+def task_added_text(title: str, day: date | None, start: time | None, today: date) -> str:
+    text = f"Поставил задачу «{escape(title)}»"
+    if day is None:
+        return f"{text} без даты."
+    text += f" на {day.day} {MONTHS[day.month - 1]}"
+    if day.year != today.year:
+        text += f" {day.year} года"
+    if start is not None:
+        text += f" в {start:%H:%M}"
+    return f"{text}."
+
+
 def task_kb(t: TaskReminder, app_url: str) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(
         inline_keyboard=[
@@ -184,8 +197,10 @@ def connect_text(token: str, mcp_url: str, replaced: bool) -> str:
         f"Адрес MCP-сервера: <code>{escape(mcp_url)}</code>\n\n"
         "Как подключить:\n"
         "1. Claude → Settings → Connectors → Add custom connector.\n"
-        "2. Вставь адрес сервера и токен.\n"
-        "3. Попроси: «посмотри мой Keel и разбери неделю».\n\n"
+        "2. Вставь адрес сервера. В Request headers добавь <code>Authorization</code> "
+        "со значением <code>Bearer</code>, пробелом и токеном. В режиме API key "
+        "выбери Send as → <code>Authorization: Bearer</code> и вставь сам токен.\n"
+        "3. Включи Keel в чате и попроси: «Посмотри мои задачи на сегодня».\n\n"
         "Подробная инструкция — в приложении: Итоги → Claude. "
         "Потерял токен или отдал кому-то — просто снова вызови /connect."
     )

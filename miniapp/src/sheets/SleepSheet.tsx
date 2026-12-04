@@ -13,6 +13,7 @@ import type { DayView, Settings } from "../lib/types";
 
 const C = 140;
 const R = 106;
+const STEP = 5;
 const WD = ["Вс", "Пн", "Вт", "Ср", "Чт", "Пт", "Сб"];
 const MON = ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"];
 const QUALITY: ["bad" | "ok" | "good", string][] = [["bad", "Плохо"], ["ok", "Нормально"], ["good", "Хорошо"]];
@@ -39,8 +40,7 @@ export function SleepSheet({ date }: { date: string }) {
   const [b, setB] = useState(() => toMin(day?.sleep?.bed ?? st?.usual_bed ?? "23:30")!);
   const [w, setW] = useState(() => toMin(day?.sleep?.wake ?? st?.usual_wake ?? "07:30")!);
   const [q, setQ] = useState<"bad" | "ok" | "good">(day?.sleep?.quality ?? "ok");
-  const drag = useRef<"b" | "w" | null>(null);
-  const tick = useRef(-1);
+  const drag = useRef<{ which: "b" | "w"; minute: number } | null>(null);
 
   const len = norm(w - b);
   const a0 = (b / 1440) * 360;
@@ -54,30 +54,31 @@ export function SleepSheet({ date }: { date: string }) {
     const y = e.clientY - r.top - r.height / 2;
     let a = Math.atan2(x, -y) / (2 * Math.PI);
     if (a < 0) a += 1;
-    return (Math.round((a * 1440) / 5) * 5) % 1440;
+    return norm(Math.round((a * 1440) / STEP) * STEP);
+  };
+  const setTime = (which: "b" | "w", minute: number) => {
+    if (which === "b") setB(minute);
+    else setW(minute);
+    haptic.selection();
   };
   const move = (e: PointerEvent) => {
-    if (!drag.current) return;
-    const m = angle(e);
-    const t = Math.floor(m / 15);
-    if (t !== tick.current) {
-      tick.current = t;
-      haptic.selection(); // every 15 minutes
-    }
-    if (drag.current === "b") setB(m);
-    else setW(m);
+    const handle = drag.current;
+    if (!handle) return;
+    const minute = angle(e);
+    if (minute === handle.minute) return;
+    handle.minute = minute;
+    setTime(handle.which, minute);
   };
   const down = (which: "b" | "w") => (e: PointerEvent) => {
     e.stopPropagation();
-    drag.current = which;
+    drag.current = { which, minute: which === "b" ? b : w };
     (e.currentTarget as HTMLElement).parentElement?.setPointerCapture(e.pointerId);
   };
   const key = (which: "b" | "w") => (e: KeyboardEvent) => {
-    const d = e.key === "ArrowUp" || e.key === "ArrowRight" ? 5 : e.key === "ArrowDown" || e.key === "ArrowLeft" ? -5 : 0;
+    const d = e.key === "ArrowUp" || e.key === "ArrowRight" ? STEP : e.key === "ArrowDown" || e.key === "ArrowLeft" ? -STEP : 0;
     if (!d) return;
     e.preventDefault();
-    if (which === "b") setB(norm(b + d));
-    else setW(norm(w + d));
+    setTime(which, norm((which === "b" ? b : w) + d));
   };
   const save = async () => {
     if (len < 30) return;
@@ -198,7 +199,7 @@ export function SleepSheet({ date }: { date: string }) {
               aria-pressed={q === v}
               style={{ fontSize: "16px" }}
               onClick={() => {
-                haptic.selection();
+
                 setQ(v);
               }}
             >

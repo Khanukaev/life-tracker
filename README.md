@@ -47,6 +47,7 @@ make lint    # ruff + mypy (strict)
 
 ## Bot
 
+- Enable the Main Mini App in @BotFather under Bot Settings → Configure Mini App and enter the public HTTPS URL of Keel. Telegram controls where its native launch button appears.
 - `/start` creates the account and opens the Mini App (also via the menu button).
 - `/connect` issues or rotates the personal MCP token (only its SHA-256 is stored).
 - Evening summary at the user's own time and time zone: day score, unmarked habits

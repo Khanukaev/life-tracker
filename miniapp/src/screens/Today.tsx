@@ -4,10 +4,10 @@ import { useEffect, useMemo, useState } from "preact/hooks";
 import { BOLT, CHECK, Chevron, ClaudeLogo, FoldCheck, Moon } from "../components/icons";
 import { Row, type RowItem } from "../components/Row";
 import { countNorm } from "../domain/score";
+import { placeUntimed } from "../domain/timeline";
 import { applyPlan, dayKey, nextValue, OVERDUE_KEY, scheduleLabel, setHabitValue, toggleTask } from "../lib/actions";
 import { holds } from "../lib/fold";
-import { addDays, dur, hhmm, toMin } from "../lib/format";
-import { haptic } from "../lib/haptic";
+import { addDays, dur, hhmm, plural, toMin } from "../lib/format";
 import { canEdit, online } from "../lib/net";
 import { dayDate, dayMode, goTab, openDay, openSheet, push } from "../lib/router";
 import { refresh, resource } from "../lib/store";
@@ -36,7 +36,10 @@ function useSlow(active: boolean, ms = 500): boolean {
 const flashed = new Set<string>(); // the 100 % flash plays once per day
 
 export function TodayScreen() {
-  const key = dayKey(useDayParam());
+  const param = useDayParam();
+  const key = dayKey(param);
+  // Another day = a new page: it appears with the usual entrance instead of being patched in place.
+  const pageKey = param ?? "today";
   const e = resource<DayView>(key).value;
   const d = e.data;
   const me = resource<Me>("/me").value.data;
@@ -48,7 +51,7 @@ export function TodayScreen() {
 
   if (!d) {
     return (
-      <div class="k-page">
+      <div class="k-page" key={pageKey}>
         <div class="k-bg" aria-hidden="true" />
         <Header d={undefined} me={me} empty={false} />
         <main class="k-main">
@@ -56,7 +59,14 @@ export function TodayScreen() {
           {e.error && !e.loading && online.value ? (
             <section class="k-card" style={{ padding: "18px", display: "flex", flexDirection: "column", gap: "12px" }}>
               <span style={{ fontSize: "16px" }}>Не получилось загрузить день</span>
-              <button class="k-pillbtn" style={{ alignSelf: "flex-start" }} onClick={() => void refresh(key)}>
+              <button
+                class="k-pillbtn"
+                style={{ alignSelf: "flex-start" }}
+                onClick={() => {
+
+                  void refresh(key);
+                }}
+              >
                 Повторить
               </button>
             </section>
@@ -74,7 +84,7 @@ export function TodayScreen() {
   const remindOf = new Map((habitsMeta ?? []).map((h) => [h.id, h.remind_at]));
 
   return (
-    <div class="k-page">
+    <div class="k-page" key={pageKey}>
       <div class="k-bg" aria-hidden="true" />
       <Header d={d} me={me} empty={empty && isToday} />
       <main class="k-main">
@@ -95,6 +105,7 @@ export function TodayScreen() {
                 <p class="k-motto">{isToday ? "Здесь будет твой день" : "В этот день ничего не было"}</p>
               </section>
             )}
+            {d.tasks.length > 0 && <TasksCard tasks={d.tasks} />}
             {visibleHabits.length > 0 && <HabitsCard d={d} habits={visibleHabits} />}
             {overdue && overdue.counts.overdue > 0 && overdue.items[0] && (
               <button class="k-btnreset k-card k-overdue" aria-label={`Просрочено: ${overdue.counts.overdue}. Открыть план`} onClick={() => goTab("plan")}>
@@ -108,7 +119,6 @@ export function TodayScreen() {
                 <Chevron color="#636366" />
               </button>
             )}
-            {d.tasks.length > 0 && <TasksCard tasks={d.tasks} />}
           </>
         )}
       </main>
@@ -131,7 +141,7 @@ function Header({ d, me, empty }: { d: DayView | undefined; me: Me | undefined; 
   const showEnergy = !!d && energy != null && (d.sleep || !empty) && d.relation !== "future";
   const go = (delta: number) => {
     if (!d) return;
-    haptic.selection();
+
     const next = addDays(d.date, delta);
     openDay(next === d.today ? null : next);
   };
@@ -183,7 +193,7 @@ function Header({ d, me, empty }: { d: DayView | undefined; me: Me | undefined; 
                 key={m}
                 aria-pressed={dayMode.value === m}
                 onClick={() => {
-                  haptic.selection();
+
                   dayMode.value = m;
                 }}
               >
@@ -192,7 +202,13 @@ function Header({ d, me, empty }: { d: DayView | undefined; me: Me | undefined; 
             ))}
           </div>
         ) : (
-          <button class="k-btnreset k-totoday" onClick={() => openDay(null)}>
+          <button
+            class="k-btnreset k-totoday"
+            onClick={() => {
+
+              openDay(null);
+            }}
+          >
             К сегодня
           </button>
         )}
@@ -235,8 +251,8 @@ function ScoreBlock({ d, habits, empty }: { d: DayView; habits: HabitRow[]; empt
           style={{
             background:
               level === 2
-                ? "radial-gradient(200px 130px at 22% 62%, rgba(105,255,121,0.28), transparent 70%), radial-gradient(180px 110px at 82% 62%, rgba(92,225,230,0.23), transparent 70%)"
-                : "radial-gradient(200px 130px at 22% 62%, rgba(105,255,121,0.19), transparent 70%), radial-gradient(180px 110px at 82% 62%, rgba(105,255,121,0.16), transparent 70%)",
+                ? "radial-gradient(200px 130px at 22% calc(50% + 16px), rgba(105,255,121,0.28), transparent 70%), radial-gradient(180px 110px at 82% calc(50% + 16px), rgba(92,225,230,0.23), transparent 70%)"
+                : "radial-gradient(200px 130px at 22% calc(50% + 16px), rgba(105,255,121,0.19), transparent 70%), radial-gradient(180px 110px at 82% calc(50% + 16px), rgba(105,255,121,0.16), transparent 70%)",
           }}
         />
       )}
@@ -246,7 +262,7 @@ function ScoreBlock({ d, habits, empty }: { d: DayView; habits: HabitRow[]; empt
           class="k-glow k-dayflash"
           style={{
             background:
-              "radial-gradient(240px 160px at 24% 60%, rgba(105,255,121,0.45), transparent 70%), radial-gradient(220px 140px at 80% 60%, rgba(92,225,230,0.38), transparent 70%)",
+              "radial-gradient(240px 160px at 24% calc(50% + 16px), rgba(105,255,121,0.45), transparent 70%), radial-gradient(220px 140px at 80% calc(50% + 16px), rgba(92,225,230,0.38), transparent 70%)",
           }}
         />
       )}
@@ -265,7 +281,7 @@ function ScoreBlock({ d, habits, empty }: { d: DayView; habits: HabitRow[]; empt
               <i key={i} class={i < on ? "on" : ""} style={i < on && barGlow ? { boxShadow: barGlow } : undefined} />
             ))}
           </span>
-          <span class="k-cap k-n">{empty ? "пока пусто" : `${done} из ${total} дел`}</span>
+          <span class="k-cap k-n">{empty ? "пока пусто" : `${done} из ${total} ${plural(total, "дела", "дел", "дел")}`}</span>
         </div>
       </div>
     </section>
@@ -395,7 +411,7 @@ function FoldCard({ title, entries }: { title: string; entries: Entry[] }) {
           class={`k-btnreset k-fold${open.length || unfolded ? "" : " only"}`}
           aria-expanded={unfolded}
           onClick={() => {
-            haptic.selection();
+
             setUnfolded(!unfolded);
           }}
         >
@@ -469,6 +485,7 @@ function TasksCard({ tasks }: { tasks: DayTask[] }) {
 // ---------- «По часам» ----------
 
 const PX = 46 / 60; // 46 px per hour, as in TodayHoursGlass
+const REVEAL_MS = 520; // the day unrolls from the top: delay grows with the position
 
 interface HourItem {
   id: string;
@@ -510,12 +527,15 @@ function DayHours({ d, habits, remindOf, settings }: { d: DayView; habits: Habit
   // Items with a time keep it; the rest the app places into a fitting energy zone
   // (a task that needs a fresh head goes to the peak).
   const timed: HourItem[] = [];
-  const free: (HourItem & { zone: string })[] = [];
+  const free: (HourItem & { zone: string; row: RowItem })[] = [];
   for (const t of d.tasks) {
     const it: HourItem = { id: t.id, title: t.title, start: 0, dur: t.duration_min || 30, done: t.done, important: t.important, tick: () => toggleTask(t), open: () => push("task", { id: t.id }) };
     const s = night(t.start_time);
     if (s != null) timed.push({ ...it, start: s });
-    else free.push({ ...it, zone: t.fresh ? "focus" : "steady" });
+    else free.push({
+      ...it, zone: t.fresh ? "focus" : "steady",
+      row: { kind: "check", title: t.title, meta: taskMeta(t), done: it.done, alert: t.important },
+    });
   }
   for (const h of habits) {
     if (h.type === "bedtime") continue;
@@ -526,16 +546,27 @@ function DayHours({ d, habits, remindOf, settings }: { d: DayView; habits: Habit
     };
     const s = night(remindOf.get(h.id) ?? null);
     if (s != null) timed.push({ ...it, start: s });
-    else free.push({ ...it, zone: "steady" });
+    else free.push({
+      ...it, zone: "steady",
+      row: { kind: h.type, title: h.name, meta: habitMeta(h, d), done: it.done, regular: true },
+    });
   }
-  const nowMin = d.relation === "today" && d.now_min != null ? Math.ceil(d.now_min / 5) * 5 : 0;
-  const cursor = new Map<string, number>();
-  for (const it of free) {
-    const zones = tl.zones.filter((z) => z.zone === it.zone && z.end > nowMin);
-    const z = zones[0] ?? tl.zones.find((x) => x.end > nowMin) ?? tl.zones[0];
-    const at = Math.max(cursor.get(z?.zone ?? "") ?? 0, z ? Math.max(z.start, nowMin) : nowMin || tl.wake);
-    timed.push({ ...it, start: at });
-    cursor.set(z?.zone ?? "", at + it.dur + 5);
+  const starts = placeUntimed(tl, d.relation === "today" ? d.now_min : null, free);
+  const unslotted: Entry[] = [];
+  for (const [i, it] of free.entries()) {
+    const start = starts[i]!;
+    if (start != null) {
+      timed.push({ ...it, start });
+    } else {
+      unslotted.push({
+        id: it.id,
+        item: it.row,
+        closed: it.done,
+        counts: it.done,
+        tick: it.tick,
+        open: it.open,
+      });
+    }
   }
   const bedtime = habits.find((h) => h.type === "bedtime");
   if (bedtime && settings) {
@@ -559,6 +590,8 @@ function DayHours({ d, habits, remindOf, settings }: { d: DayView; habits: Habit
     .filter((z) => z.e > z.s);
 
   return (
+    <>
+    {unslotted.length > 0 && <FoldCard title="Без времени" entries={unslotted} />}
     <section aria-label="День по часам" class="k-hours" style={{ height: `${height}px` }}>
       {d.sleep && (
         <div aria-label="Сон этой ночью" style={{ position: "absolute", left: 0, right: 0, top: 0, height: "72px" }}>
@@ -581,7 +614,17 @@ function DayHours({ d, habits, remindOf, settings }: { d: DayView; habits: Habit
       <div style={{ position: "absolute", left: 0, right: 0, top: `${top}px`, bottom: 0 }}>
         <svg aria-hidden="true" width="80" height={height - top} style={{ position: "absolute", left: 0, top: 0, overflow: "visible" }}>
           {zones.map((z, i) => (
-            <path key={i} d={wave(y(z.s), y(z.e))} stroke={ZONE_COLOR[z.zone] ?? "#7c7c8a"} stroke-width="2" fill="none" stroke-linecap="round" />
+            <path
+              key={i}
+              class="k-wave"
+              pathLength={1}
+              style={{ "--d": `${Math.round((y(z.s) / Math.max(1, height)) * REVEAL_MS)}ms`, "--len": `${Math.round(((y(z.e) - y(z.s)) / Math.max(1, height)) * REVEAL_MS)}ms` }}
+              d={wave(y(z.s), y(z.e))}
+              stroke={ZONE_COLOR[z.zone] ?? "#7c7c8a"}
+              stroke-width="2"
+              fill="none"
+              stroke-linecap="round"
+            />
           ))}
           {d.relation === "today" && d.now_min != null && d.now_min >= startH * 60 && d.now_min <= endH * 60 && (
             <circle cx="58" cy={y(d.now_min).toFixed(1)} r="4.5" fill="#f5f5f7" />
@@ -590,7 +633,7 @@ function DayHours({ d, habits, remindOf, settings }: { d: DayView; habits: Habit
         {Array.from({ length: endH - startH + 1 }, (_, i) => {
           const h = startH + i;
           return (
-            <span key={h} class="lbl k-n" style={{ top: `${i * 46 - 7}px` }}>
+            <span key={h} class="lbl k-n k-reveal" style={{ top: `${i * 46 - 7}px`, "--d": `${Math.round(((i * 46) / Math.max(1, height)) * REVEAL_MS)}ms` }}>
               {h === 24 ? "24:00" : hhmm(h * 60)}
             </span>
           );
@@ -598,12 +641,12 @@ function DayHours({ d, habits, remindOf, settings }: { d: DayView; habits: Habit
         {zones
           .filter((z) => y(z.e) - y(z.s) > 70)
           .map((z, i) => (
-            <span key={i} class="zone" style={{ top: `${((y(z.s) + y(z.e)) / 2).toFixed(1)}px`, color: ZONE_COLOR[z.zone] }}>
+            <span key={i} class="zone k-reveal-fade" style={{ top: `${((y(z.s) + y(z.e)) / 2).toFixed(1)}px`, color: ZONE_COLOR[z.zone], "--d": `${Math.round((((y(z.s) + y(z.e)) / 2) / Math.max(1, height)) * REVEAL_MS)}ms` }}>
               {ZONE_LABEL[z.zone]}
             </span>
           ))}
         {groups.map((g, gi) => (
-          <div key={gi} class="k-hblock" style={{ top: `${g.top}px` }}>
+          <div key={gi} class="k-hblock k-reveal" style={{ top: `${g.top}px`, "--d": `${Math.round((g.top / Math.max(1, height)) * REVEAL_MS) + 60}ms` }}>
             {g.items.map((it) => (
               <div key={it.id} class="k-hitem">
                 {it.moon ? (
@@ -631,7 +674,7 @@ function DayHours({ d, habits, remindOf, settings }: { d: DayView; habits: Habit
                   <span class="t" style={{ color: it.done ? "#8e8e93" : "#f5f5f7" }}>
                     {it.title}
                   </span>
-                  <span class="m k-n">{it.meta ?? `${hhmm(it.start)}–${hhmm(it.start + it.dur)} · ${zoneName(it.start)}`}</span>
+                  <span class="m k-n">{it.meta ?? [`${hhmm(it.start)}–${hhmm(it.start + it.dur)}`, zoneName(it.start)].filter(Boolean).join(" · ")}</span>
                 </button>
               </div>
             ))}
@@ -639,6 +682,7 @@ function DayHours({ d, habits, remindOf, settings }: { d: DayView; habits: Habit
         ))}
       </div>
     </section>
+    </>
   );
 }
 

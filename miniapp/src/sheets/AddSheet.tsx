@@ -1,23 +1,21 @@
 /** «+» form: a new task or habit (AddFull / AddHabit / AddHabitCycle / AddEmptyName) and the
- * same form filled in to edit (EditTask). The cursor is in the name at once; «Готово» stays
+ * field sheets for habit settings. The cursor is in the name at once; «Готово» stays
  * inactive until there is a name; no time = the app puts the task into a fitting energy zone. */
 
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { ComponentChildren } from "preact";
 import { Sheet } from "../components/ui";
 import { Chevron } from "../components/icons";
 import {
-  createHabit, createTask, deleteHabit, deleteTask, dueOn, today, updateHabit, updateTask,
+  createHabit, createTask, deleteHabit, dueOn, today, updateHabit,
   type HabitDraft, type TaskDraft,
 } from "../lib/actions";
 import { addDays, durLabel, parseDate, shortDate } from "../lib/format";
-import { haptic } from "../lib/haptic";
 import { closeSheet, closeSheetNow, current, pop } from "../lib/router";
 import { resource } from "../lib/store";
-import type { Habit, Schedule, Task } from "../lib/types";
-import { findTask } from "../screens/Detail";
+import type { Habit, Schedule } from "../lib/types";
 
-const DURATIONS = [null, 15, 30, 45, 60, 90, 120, 180] as const;
+const DURATIONS = [5, 15, 30, 45, 60, 90, 120, 180] as const;
 const WD = ["вс", "пн", "вт", "ср", "чт", "пт", "сб"];
 
 function Chips<T>({ label, options, value, onChange }: { label: string; options: [T, string][]; value: T; onChange: (v: T) => void }) {
@@ -31,7 +29,7 @@ function Chips<T>({ label, options, value, onChange }: { label: string; options:
             class="k-chip"
             aria-pressed={v === value}
             onClick={() => {
-              haptic.selection();
+
               onChange(v);
             }}
           >
@@ -56,7 +54,7 @@ function Switch({ on, onChange, label, sub }: { on: boolean; onChange: (v: boole
         aria-checked={on}
         aria-label={label}
         onClick={() => {
-          haptic.selection();
+
           onChange(!on);
         }}
       >
@@ -82,7 +80,7 @@ function TimeRow({ label, sub, value, empty, onChange, disabled }: { label: stri
           style={{ position: "relative", zIndex: 2, width: 28, height: 28, display: "flex", alignItems: "center", justifyContent: "center", color: "#8e8e93" }}
           onClick={(e) => {
             e.preventDefault();
-            haptic.light();
+
             onChange(null);
           }}
         >
@@ -110,7 +108,7 @@ function Card({ children }: { children: ComponentChildren }) {
 
 function Stepper({ value, onChange, label, min = 1, max = 999 }: { value: number; onChange: (v: number) => void; label: string; min?: number; max?: number }) {
   const set = (v: number) => {
-    haptic.light();
+
     onChange(Math.min(max, Math.max(min, v)));
   };
   return (
@@ -132,22 +130,28 @@ function cycleIndex(s: Schedule | undefined, t: string, len: number): number {
   return ((days % len) + len) % len;
 }
 
-export function AddSheet({ taskId, habitId }: { taskId?: string; habitId?: string }) {
-  const t0 = today();
-  const task: Task | undefined = taskId ? findTask(taskId) ?? resource<Task>(`/tasks/${taskId}`).value.data : undefined;
+type AddProps = { habitId?: string; field?: "schedule" | "norm" | "reminder" };
+export function AddSheet({ habitId, field }: AddProps) {
   const habit: Habit | undefined = habitId ? resource<Habit[]>("/habits").value.data?.find((h) => h.id === habitId) : undefined;
-  const editing = !!(task || habit);
+  if (habitId && !habit) return <Sheet label="Загрузка">Загрузка…</Sheet>;
+  return <Form habit={habit} field={field} />;
+}
+
+function Form({ habit, field }: { habit?: Habit; field?: AddProps["field"] }) {
+  const t0 = today();
+  const editing = !!habit;
 
   const [type, setType] = useState<"task" | "habit">(habit ? "habit" : "task");
-  const [name, setName] = useState(task?.title ?? habit?.name ?? "");
+  const [switched, setSwitched] = useState(false); // animate the fields only on a switch, not on open
+  const [name, setName] = useState(habit?.name ?? "");
   // task
-  const [date, setDate] = useState<string | null>(task ? task.date : t0);
-  const [time, setTime] = useState<string | null>(task?.start_time ?? null);
-  const [durMin, setDur] = useState<number | null>(task ? task.duration_min : null);
+  const [date, setDate] = useState<string | null>(t0);
+  const [time, setTime] = useState<string | null>(null);
+  const [durMin, setDur] = useState(30);
   const [durOpen, setDurOpen] = useState(false);
-  const [remind, setRemind] = useState<string | null>(task?.remind_at ?? null);
-  const [important, setImportant] = useState(task?.important ?? false);
-  const [fresh, setFresh] = useState(task?.fresh ?? false);
+  const [remind, setRemind] = useState<string | null>(null);
+  const [important, setImportant] = useState(false);
+  const [fresh, setFresh] = useState(false);
   // habit
   const [freq, setFreq] = useState<Schedule["kind"]>(habit?.schedule.kind ?? "daily");
   const initialPat = habit?.schedule.pattern ? habit.schedule.pattern.split("").map(Number) : [1, 0, 1, 1, 0];
@@ -158,7 +162,7 @@ export function AddSheet({ taskId, habitId }: { taskId?: string; habitId?: strin
   const [hRemind, setHRemind] = useState<string | null>(habit?.remind_at ?? null);
 
   const input = useRef<HTMLInputElement>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!editing) input.current?.focus({ preventScroll: true });
   }, []);
 
@@ -175,10 +179,10 @@ export function AddSheet({ taskId, habitId }: { taskId?: string; habitId?: strin
     let saved: boolean;
     if (type === "task") {
       const draft: TaskDraft = {
-        title: trimmed, date, start_time: date ? time : null, duration_min: durMin ?? 30,
+        title: trimmed, date, start_time: date ? time : null, duration_min: durMin,
         important, fresh, remind_at: remind,
       };
-      saved = task ? await updateTask(task, draft) : await createTask(draft);
+      saved = await createTask(draft);
     } else {
       const config = kind === "count" ? { norm, step: 1 } : {};
       if (habit) {
@@ -194,10 +198,9 @@ export function AddSheet({ taskId, habitId }: { taskId?: string; habitId?: strin
 
   const remove = () => {
     closeSheetNow();
-    if (task) deleteTask(task);
-    else if (habit) deleteHabit(habit);
+    if (habit) deleteHabit(habit);
     const scr = current.value;
-    if (scr && (scr.name === "task" || scr.name === "habit") && scr.params?.id === (taskId ?? habitId)) pop();
+    if (scr?.name === "habit" && scr.params?.id === habit?.id) pop();
   };
 
   const weeks = Array.from({ length: 14 }, (_, k) => ({
@@ -205,8 +208,111 @@ export function AddSheet({ taskId, habitId }: { taskId?: string; habitId?: strin
     d: WD[parseDate(addDays(t0, k)).getUTCDay()]!,
   }));
 
+  const scheduleFields = (
+    <>
+          {habit?.type !== "bedtime" && (
+            <Chips
+              label="Как часто"
+              options={[["daily", "Каждый день"], ["weekdays", "По будням"], ["cycle", "Цикл"]]}
+              value={freq}
+              onChange={setFreq}
+            />
+          )}
+          {freq === "cycle" && habit?.type !== "bedtime" && (
+            <div class="k-card" style={{ padding: "14px 16px", display: "flex", flexDirection: "column", gap: "12px", flex: "none" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
+                <span style={{ fontSize: "16px" }}>Цикл</span>
+                <span class="k-cap">1 — делаю, 0 — отдых</span>
+              </div>
+              <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
+                {pat.map((v, i) => (
+                  <button
+                    key={i}
+                    class={`k-cyc${v ? " on" : ""}`}
+                    aria-pressed={!!v}
+                    aria-label={`День ${i + 1}${v ? ", делаю" : ", отдых"}`}
+                    style={i === cycToday ? { boxShadow: "0 0 0 2px #0a0a0d, 0 0 0 3.5px #f5f5f7" } : undefined}
+                    onClick={() => {
+
+                      setPat(pat.map((x, j) => (j === i ? 1 - x : x)));
+                    }}
+                  >
+                    <b class="k-n">{v}</b>
+                    <small class="k-n">{i + 1}</small>
+                  </button>
+                ))}
+                <button
+                  class="k-cyc edit"
+                  aria-label="Убрать последний день"
+                  onClick={() => {
+                    if (pat.length <= 2) return;
+
+                    setPat(pat.slice(0, -1));
+                    setCycToday(Math.min(cycToday, pat.length - 2));
+                  }}
+                >
+                  −
+                </button>
+                <button
+                  class="k-cyc edit"
+                  aria-label="Добавить день"
+                  onClick={() => {
+                    if (pat.length >= 31) return;
+
+                    setPat([...pat, 0]);
+                  }}
+                >
+                  +
+                </button>
+              </div>
+              <div style={{ display: "flex", alignItems: "center", borderTop: "1px solid rgba(255,255,255,0.09)", paddingTop: "12px" }}>
+                <span style={{ flex: 1, fontSize: "16px" }}>Сегодня — день цикла</span>
+                <span class="k-step">
+                  <button aria-label="Меньше: день цикла" onClick={() => setCycToday((cycToday - 1 + pat.length) % pat.length)}>
+                    −
+                  </button>
+                  <span class="k-n">{cycToday + 1}</span>
+                  <button aria-label="Больше: день цикла" onClick={() => setCycToday((cycToday + 1) % pat.length)}>
+                    +
+                  </button>
+                </span>
+              </div>
+              <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
+                <span class="k-cap">Ближайшие две недели</span>
+                <div style={{ display: "flex", gap: "4px" }}>
+                  {weeks.map((w, k) => (
+                    <span key={k} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "4px", flex: 1 }}>
+                      <i style={{ display: "block", width: "100%", aspectRatio: "1", borderRadius: 4, background: w.on ? "#69ff79" : "rgba(255,255,255,0.08)", boxShadow: k === 0 ? "0 0 0 1.5px #f5f5f7" : undefined }} />
+                      <span style={{ fontSize: "11px", color: "#8e8e93" }}>{w.d}</span>
+                    </span>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+    </>
+  );
+
+  if (field && habit) {
+    const saveField = async () => {
+      const changes = field === "schedule" ? { schedule: schedule() }
+        : field === "norm" ? { config: { ...habit.config, norm } }
+        : { remind_at: hRemind };
+      if (await updateHabit(habit.id, changes)) closeSheet();
+    };
+    const title = field === "schedule" ? "Как часто" : field === "norm" ? "Норма в день" : "Напоминание";
+    return (
+      <Sheet label={title}>
+        <h2 class="k-h2">{title}</h2>
+        {field === "schedule" ? scheduleFields : field === "norm" ?
+          <Stepper value={norm} onChange={setNorm} label="норма" max={1440} /> :
+          <TimeRow label={title} value={hRemind} empty="нет" onChange={setHRemind} />}
+        <button class="k-save" disabled={field === "schedule" && !cycleOk} onClick={() => void saveField()}>Сохранить</button>
+      </Sheet>
+    );
+  }
   return (
-    <Sheet label={editing ? (task ? "Изменить задачу" : "Изменить привычку") : "Новое дело"} cls="k-full">
+    <Sheet label={editing ? "Изменить привычку" : "Новое дело"} cls="k-full" keyboardAware>
       <div class="k-formhead">
         <button style={{ color: "#aeaeb2" }} onClick={closeSheet}>
           Отмена
@@ -218,12 +324,15 @@ export function AddSheet({ taskId, habitId }: { taskId?: string; habitId?: strin
       </div>
       {!editing && (
         <div role="group" aria-label="Что это" class="k-type">
+          <i class="k-type-ind" aria-hidden="true" style={{ transform: type === "habit" ? "translate3d(calc(100% + 2px), 0, 0)" : "none" }} />
           {(["task", "habit"] as const).map((v) => (
             <button
               key={v}
               aria-pressed={type === v}
               onClick={() => {
-                haptic.selection();
+                if (v === type) return;
+
+                setSwitched(true);
                 setType(v);
               }}
             >
@@ -246,6 +355,8 @@ export function AddSheet({ taskId, habitId }: { taskId?: string; habitId?: strin
         onInput={(e) => setName((e.target as HTMLInputElement).value)}
         onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
       />
+      {/* The fields change with the type: a new block appears smoothly (keyed remount). */}
+      <div key={type} class={`k-swap${switched ? " anim" : ""}`}>
       {type === "task" ? (
         <>
           <div class="k-field">
@@ -257,7 +368,7 @@ export function AddSheet({ taskId, habitId }: { taskId?: string; habitId?: strin
                   class="k-chip"
                   aria-pressed={date === v}
                   onClick={() => {
-                    haptic.selection();
+
                     setDate(v);
                   }}
                 >
@@ -298,7 +409,7 @@ export function AddSheet({ taskId, habitId }: { taskId?: string; habitId?: strin
                     style={{ height: "36px", padding: "0 12px", fontSize: "14px" }}
                     aria-pressed={durMin === v}
                     onClick={() => {
-                      haptic.selection();
+
                       setDur(v);
                     }}
                   >
@@ -313,94 +424,10 @@ export function AddSheet({ taskId, habitId }: { taskId?: string; habitId?: strin
             <Switch label="Важное" sub="поднимется наверх списка" on={important} onChange={setImportant} />
             <Switch label="Нужна свежая голова" sub="поставим на пик энергии" on={fresh} onChange={setFresh} />
           </Card>
-          {task && (
-            <button class="k-btnreset k-card" style={{ display: "flex", alignItems: "center", justifyContent: "center", minHeight: "52px", fontSize: "16px", flex: "none" }} onClick={remove}>
-              Удалить задачу
-            </button>
-          )}
         </>
       ) : (
         <>
-          {habit?.type !== "bedtime" && (
-            <Chips
-              label="Как часто"
-              options={[["daily", "Каждый день"], ["weekdays", "По будням"], ["cycle", "Цикл"]]}
-              value={freq}
-              onChange={setFreq}
-            />
-          )}
-          {freq === "cycle" && habit?.type !== "bedtime" && (
-            <div class="k-card" style={{ padding: "14px 16px", display: "flex", flexDirection: "column", gap: "12px", flex: "none" }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
-                <span style={{ fontSize: "16px" }}>Цикл</span>
-                <span class="k-cap">1 — делаю, 0 — отдых</span>
-              </div>
-              <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
-                {pat.map((v, i) => (
-                  <button
-                    key={i}
-                    class={`k-cyc${v ? " on" : ""}`}
-                    aria-pressed={!!v}
-                    aria-label={`День ${i + 1}${v ? ", делаю" : ", отдых"}`}
-                    style={i === cycToday ? { boxShadow: "0 0 0 2px #0a0a0d, 0 0 0 3.5px #f5f5f7" } : undefined}
-                    onClick={() => {
-                      haptic.selection();
-                      setPat(pat.map((x, j) => (j === i ? 1 - x : x)));
-                    }}
-                  >
-                    <b class="k-n">{v}</b>
-                    <small class="k-n">{i + 1}</small>
-                  </button>
-                ))}
-                <button
-                  class="k-cyc edit"
-                  aria-label="Убрать последний день"
-                  onClick={() => {
-                    if (pat.length <= 2) return;
-                    haptic.light();
-                    setPat(pat.slice(0, -1));
-                    setCycToday(Math.min(cycToday, pat.length - 2));
-                  }}
-                >
-                  −
-                </button>
-                <button
-                  class="k-cyc edit"
-                  aria-label="Добавить день"
-                  onClick={() => {
-                    if (pat.length >= 31) return;
-                    haptic.light();
-                    setPat([...pat, 0]);
-                  }}
-                >
-                  +
-                </button>
-              </div>
-              <div style={{ display: "flex", alignItems: "center", borderTop: "1px solid rgba(255,255,255,0.09)", paddingTop: "12px" }}>
-                <span style={{ flex: 1, fontSize: "16px" }}>Сегодня — день цикла</span>
-                <span class="k-step">
-                  <button aria-label="Меньше: день цикла" onClick={() => setCycToday((cycToday - 1 + pat.length) % pat.length)}>
-                    −
-                  </button>
-                  <span class="k-n">{cycToday + 1}</span>
-                  <button aria-label="Больше: день цикла" onClick={() => setCycToday((cycToday + 1) % pat.length)}>
-                    +
-                  </button>
-                </span>
-              </div>
-              <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
-                <span class="k-cap">Ближайшие две недели</span>
-                <div style={{ display: "flex", gap: "4px" }}>
-                  {weeks.map((w, k) => (
-                    <span key={k} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "4px", flex: 1 }}>
-                      <i style={{ display: "block", width: "100%", aspectRatio: "1", borderRadius: 4, background: w.on ? "#69ff79" : "rgba(255,255,255,0.08)", boxShadow: k === 0 ? "0 0 0 1.5px #f5f5f7" : undefined }} />
-                      <span style={{ fontSize: "11px", color: "#8e8e93" }}>{w.d}</span>
-                    </span>
-                  ))}
-                </div>
-              </div>
-            </div>
-          )}
+          {scheduleFields}
           {!habit && (
             <Chips
               label="Как отмечать"
@@ -430,6 +457,7 @@ export function AddSheet({ taskId, habitId }: { taskId?: string; habitId?: strin
           )}
         </>
       )}
+      </div>
     </Sheet>
   );
 }

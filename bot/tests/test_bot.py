@@ -11,7 +11,7 @@ from aiogram.types import InlineKeyboardMarkup, Update
 from fake_telegram import FakeTelegram
 from httpx import AsyncClient
 from sqlalchemy import select
-from tests.conftest import Clock
+from tests.conftest import Clock, Login
 
 from lifetracker.core.config import get_settings
 from lifetracker.db.models import Delivery, HabitLog, McpToken, Task, User
@@ -39,12 +39,16 @@ def _user(tg_id: int) -> dict[str, Any]:
 def message(tg_id: int, text: str) -> Update:
     return _update(
         message={
-            "message_id": 1,
+            "message_id": _update_id + 1,
             "date": TS,
             "chat": {"id": tg_id, "type": "private"},
             "from": _user(tg_id),
             "text": text,
-            "entities": [{"type": "bot_command", "offset": 0, "length": len(text.split()[0])}],
+            "entities": (
+                [{"type": "bot_command", "offset": 0, "length": len(text.split()[0])}]
+                if text.startswith("/")
+                else []
+            ),
         }
     )
 
@@ -139,6 +143,49 @@ async def test_connect_issues_and_rotates_token(
 
 
 # ---- marking from the evening message ----
+
+
+async def test_chat_adds_tasks_and_delivers_the_reminder(
+    dp: Dispatcher, bot: Bot, tg: FakeTelegram, login: Login, clock: Clock
+) -> None:
+    alice = await login(1001, timezone="Europe/Moscow")
+    await dp.feed_update(bot, message(1001, "помыть посуду завтра 18:00"))
+    walk = message(1001, "17:30 погулять с кошкой")
+    await dp.feed_update(bot, walk)
+    await dp.feed_update(bot, walk)
+    await dp.feed_update(bot, message(1001, "16.11 поздравить Пашу"))
+    await dp.feed_update(bot, message(1001, "купить <чай>"))
+
+    for day, expected in (
+        ("2026-11-23", ("Помыть посуду", "18:00", "18:00")),
+        ("2026-11-22", ("Погулять с кошкой", "17:30", "17:30")),
+        ("2027-11-16", ("Поздравить Пашу", None, "12:00")),
+    ):
+        response = await alice.get(f"/tasks?date={day}")
+        assert response.is_success, response.text
+        [task] = response.json()
+        assert (task["title"], task["start_time"], task["remind_at"]) == expected
+
+    assert tg.sent()[0].text == "Поставил задачу «Помыть посуду» на 23 ноября в 18:00."
+    assert tg.sent()[3].text == "Поставил задачу «Поздравить Пашу» на 16 ноября 2027 года."
+    assert "&lt;чай&gt;» без даты." in tg.sent()[4].text
+    assert (await alice.get("/tasks?view=inbox")).json()[0]["title"] == "Купить <чай>"
+
+    clock.now = datetime(2026, 11, 22, 14, 30, tzinfo=UTC)
+    worker = Reminders(bot, get_sessionmaker(), get_settings(), now=clock)
+    assert await worker.tick() == 1
+    assert "<b>Погулять с кошкой</b> · 17:30" in tg.sent()[-1].text
+
+
+async def test_chat_rejects_invalid_or_incomplete_tasks(
+    dp: Dispatcher, bot: Bot, tg: FakeTelegram, alice: AsyncClient
+) -> None:
+    for text in ("в 18:00", "31.11 купить чай", "25:00 купить чай", "Сегодня завтра купить чай"):
+        await dp.feed_update(bot, message(1001, text))
+    for expected in ("название", "существующую дату", "ЧЧ:ММ", "одну дату"):
+        assert any(expected in msg.text for msg in tg.sent())
+    assert (await alice.get("/tasks")).json() == []
+    assert (await alice.get("/tasks?view=inbox")).json() == []
 
 
 async def test_mark_button_logs_habit_and_redraws(
@@ -236,7 +283,7 @@ async def test_scheduler_sends_once_and_marks_delivery(
     evening = tg.sent()[-1]
     assert isinstance(evening, SendMessage)
     assert evening.chat_id == 1001
-    assert "Итог дня" in evening.text
+    assert "День подходит к концу" in evening.text
     assert "Vitamins" in buttons(evening.reply_markup)
 
     async with get_sessionmaker()() as s:

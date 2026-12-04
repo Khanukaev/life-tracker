@@ -31,7 +31,9 @@ async def login_telegram_user(
     """
     existing = await session.scalar(select(User).where(User.telegram_id == tg.id))
     if existing is not None:
-        if existing.username != tg.username:
+        if existing.username != tg.username or (timezone and timezone != existing.timezone):
+            if timezone:
+                existing.timezone = timezone
             existing.username = tg.username
             await session.commit()
         return existing
