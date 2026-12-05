@@ -18,7 +18,6 @@ import { claudeAt } from "./Results";
 
 const CLAUDE_URL = "https://claude.ai";
 const CONNECTORS_URL = "https://claude.ai/settings/connectors";
-const CONNECTOR_AUTH = "В режиме API key выбери Send as → Authorization: Bearer и вставь ключ. Если настраиваешь Request headers вручную, укажи Authorization и добавь перед ключом Bearer с пробелом. Затем включи Keel в чате.";
 const MON = ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"];
 const MON_NOM = ["Январь", "Февраль", "Март", "Апрель", "Май", "Июнь", "Июль", "Август", "Сентябрь", "Октябрь", "Ноябрь", "Декабрь"];
 
@@ -73,6 +72,17 @@ function Step({ n, title, text, sep }: { n: number; title: string; text: string;
         </span>
       </span>
     </div>
+  );
+}
+
+function ConnectorSteps({ sep }: { sep?: boolean }) {
+  return (
+    <>
+      <Step n={2} title="Создай пользовательский коннектор" text="В Claude открой «Коннекторы» → «Создать пользовательский коннектор». Введи имя Keel и вставь адрес MCP." sep={sep} />
+      <Step n={3} title="Выбери «Без входа»" text="Этот вариант находится в разделе «Аутентификация»." sep />
+      <Step n={4} title="Добавь заголовок запроса" text="Нажми «Добавить заголовок». В поле «Имя» укажи authorization, в поле «Значение» вставь ключ доступа целиком." sep />
+      <Step n={5} title="Нажми «Добавить»" text="Включи Keel в чате Claude и попроси показать задачи на сегодня." sep />
+    </>
   );
 }
 
@@ -136,8 +146,7 @@ function Connect() {
             <h2 class="k-h2">Как подключить</h2>
           </div>
           <Step n={1} title="Получи ключ доступа" text="Нажми кнопку ниже — появятся адрес и ключ" />
-          <Step n={2} title="Открой claude.ai" text="Настройки → Коннекторы → Добавить свой коннектор" sep />
-          <Step n={3} title="Вставь адрес и настрой ключ" text={CONNECTOR_AUTH} sep />
+          <ConnectorSteps sep />
         </section>
         <button class="k-btn" onClick={() => void issue(false)}>
           Получить ключ доступа
@@ -186,7 +195,7 @@ export function ClaudeTokenScreen() {
   }
   return (
     <Page>
-      <Head small title="Ключ для Claude" sub="Шаг 1 из 3 готов" />
+      <Head small title="Ключ для Claude" sub="Шаг 1 из 5 готов" />
       <main class="k-main">
         <section class="k-card" style={{ padding: "16px 18px", display: "flex", gap: "12px", alignItems: "flex-start" }}>
           <svg class="k-ic" viewBox="0 0 24 24" aria-hidden="true" style={{ width: 22, height: 22, color: "#69ff79", marginTop: 1 }}>
@@ -196,15 +205,14 @@ export function ClaudeTokenScreen() {
           <span style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
             <span style={{ fontSize: "16px", fontWeight: 600 }}>Ключ готов</span>
             <span class="k-cap" style={{ fontSize: "14px", lineHeight: "19px" }}>
-              Покажем его только сейчас. Скопируй и вставь в claude.ai, пока не закрыл экран.
+              Ключ показывается один раз. Скопируй его целиком и вставь в поле «Значение» в Claude.
             </span>
           </span>
         </section>
-        <CopyField label="Адрес коннектора" value={t.url} what="Адрес" />
-        <CopyField label="Ключ доступа" value={t.token} what="Ключ" />
+        <CopyField label="Адрес MCP" value={t.url} what="Адрес" />
+        <CopyField label="Ключ доступа" value={`Bearer ${t.token}`} what="Ключ" />
         <section class="k-card clip">
-          <Step n={2} title="Открой claude.ai" text="Настройки → Коннекторы → Добавить свой коннектор" />
-          <Step n={3} title="Вставь адрес и настрой ключ" text={CONNECTOR_AUTH} sep />
+          <ConnectorSteps />
         </section>
         <button class="k-btn" onClick={() => openLink(CONNECTORS_URL)}>
           Открыть claude.ai

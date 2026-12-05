@@ -39,6 +39,7 @@ async def main() -> None:
     await bot.set_my_commands(
         [
             BotCommand(command="start", description="Открыть Keel"),
+            BotCommand(command="info", description="Что умеет Keel"),
             BotCommand(command="connect", description="Токен для подключения Claude"),
         ]
     )

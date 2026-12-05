@@ -123,18 +123,35 @@ async def test_start_after_block_resumes_messages(dp: Dispatcher, bot: Bot) -> N
     assert (await user_row(5005)).bot_blocked is False  # type: ignore[union-attr]
 
 
+async def test_info_lists_features_and_opens_keel(
+    dp: Dispatcher, bot: Bot, tg: FakeTelegram
+) -> None:
+    await dp.feed_update(bot, message(5005, "/info"))
+    [sent] = tg.sent()
+    assert "Что умеет Keel" in sent.text
+    assert "Помыть посуду завтра в 18:00" in sent.text
+    assert "/connect" in sent.text
+    assert buttons(sent.reply_markup) == ["Открыть Keel"]
+
+
 async def test_connect_issues_and_rotates_token(
     dp: Dispatcher, bot: Bot, tg: FakeTelegram, clock: Clock
 ) -> None:
     await dp.feed_update(bot, message(5005, "/connect"))
     await dp.feed_update(bot, message(5005, "/connect"))
     first, second = tg.sent()
-    token1 = first.text.split("<code>")[1].split("</code>")[0]
-    token2 = second.text.split("<code>")[1].split("</code>")[0]
+    key1 = first.text.split("<code>")[1].split("</code>")[0]
+    key2 = second.text.split("<code>")[1].split("</code>")[0]
+    assert key1.startswith("Bearer lt_")
+    assert key2.startswith("Bearer lt_")
+    token1 = key1.removeprefix("Bearer ")
+    token2 = key2.removeprefix("Bearer ")
     assert token1 != token2
     assert first.protect_content is True
     assert "Старый токен больше не работает" in second.text
     assert get_settings().mcp_url in second.text
+    assert "Без входа" in second.text
+    assert "<code>authorization</code>" in second.text
 
     user = await user_row(5005)
     async with get_sessionmaker()() as s:

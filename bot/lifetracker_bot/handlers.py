@@ -66,6 +66,10 @@ def build_router(
             reply_markup=texts.open_app_kb(settings.webapp_url),
         )
 
+    @router.message(Command("info"), F.chat.type == "private")
+    async def info(msg: Message) -> None:
+        await msg.answer(texts.info_text(), reply_markup=texts.open_app_kb(settings.webapp_url))
+
     @router.message(Command("connect"), F.chat.type == "private")
     async def connect(msg: Message) -> None:
         async with sessions() as session:
