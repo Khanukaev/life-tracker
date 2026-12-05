@@ -3,10 +3,12 @@
 import uuid
 from datetime import UTC, date, datetime
 from typing import Any
+from unittest.mock import AsyncMock
 
+import pytest
 from aiogram import Bot, Dispatcher
 from aiogram.exceptions import TelegramForbiddenError, TelegramRetryAfter
-from aiogram.methods import AnswerCallbackQuery, EditMessageText, SendMessage
+from aiogram.methods import AnswerCallbackQuery, DeleteMessage, EditMessageText, SendMessage
 from aiogram.types import InlineKeyboardMarkup, Update
 from fake_telegram import FakeTelegram
 from httpx import AsyncClient
@@ -19,7 +21,7 @@ from lifetracker.db.session import get_sessionmaker
 from lifetracker.domain.enums import DeliveryKind
 from lifetracker.services import mcp_tokens, reminders
 from lifetracker.services.reminders import Evening, Morning, PendingHabit
-from lifetracker_bot import texts
+from lifetracker_bot import handlers, texts
 from lifetracker_bot.scheduler import RateLimiter, Reminders
 
 TS = int(datetime(2026, 11, 22, tzinfo=UTC).timestamp())
@@ -293,8 +295,20 @@ async def test_scheduler_sends_once_and_marks_delivery(
 
 
 async def test_item_reminders_and_their_done_buttons(
-    dp: Dispatcher, bot: Bot, tg: FakeTelegram, alice: AsyncClient, clock: Clock
+    dp: Dispatcher,
+    bot: Bot,
+    tg: FakeTelegram,
+    alice: AsyncClient,
+    clock: Clock,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    async def check_delay(seconds: float) -> None:
+        assert seconds == 5
+        assert isinstance(tg.calls[-1], EditMessageText)
+        assert tg.calls[-1].reply_markup is None
+
+    delay = AsyncMock(side_effect=check_delay)
+    monkeypatch.setattr(handlers, "sleep", delay)
     task = (
         await alice.post(
             "/tasks",
@@ -328,6 +342,9 @@ async def test_item_reminders_and_their_done_buttons(
     assert await worker.tick() == 0  # once a day
 
     await dp.feed_update(bot, press(1001, msg.reply_markup.inline_keyboard[0][0].callback_data))  # type: ignore[union-attr,arg-type]
+    [deleted] = tg.sent(DeleteMessage)
+    assert (deleted.chat_id, deleted.message_id) == (1001, 7)
+    delay.assert_awaited_once_with(5)
     # The clock moved past the app session's lifetime: check in the database.
     async with get_sessionmaker()() as s:
         log = await s.get(HabitLog, (uuid.UUID(water["id"]), date(2026, 11, 22)))
@@ -344,6 +361,8 @@ async def test_item_reminders_and_their_done_buttons(
         assert row is not None
         assert row.done is True
     assert any(isinstance(c, EditMessageText) and "✅ Дз по матану" in c.text for c in tg.calls)
+    assert [(d.chat_id, d.message_id) for d in tg.sent(DeleteMessage)] == [(1001, 7), (1001, 7)]
+    assert delay.await_count == 2
 
     clock.now = datetime(2026, 11, 22, 18, 46, tzinfo=UTC)  # over an hour late: dropped
     assert await worker.tick() == 0

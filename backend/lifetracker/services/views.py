@@ -170,7 +170,11 @@ def _timeline(snap: Snapshot, k: date) -> TimelineOut:
 async def day_view(
     session: AsyncSession, user_id: uuid.UUID, now: datetime, k: date | None
 ) -> DayView:
-    snap = await load_snapshot(session, user_id, now, until=k, tasks_from=k)
+    # The score includes a seven-day series and compares against yesterday.
+    # Load completed tasks for those days even when an explicit date is requested.
+    snap = await load_snapshot(
+        session, user_id, now, until=k, tasks_from=add_days(k, -6) if k is not None else None
+    )
     ctx = snap.ctx
     k = k or ctx.today
     relation = "today" if k == ctx.today else "past" if k < ctx.today else "future"

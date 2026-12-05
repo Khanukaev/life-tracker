@@ -7,13 +7,15 @@ with someone else's id just answers "not found".
 """
 
 import uuid
+from asyncio import sleep
 from collections.abc import Callable
 from contextlib import suppress
 from datetime import UTC, datetime
+from html import escape
 
 import structlog
 from aiogram import F, Router
-from aiogram.exceptions import TelegramBadRequest
+from aiogram.exceptions import TelegramBadRequest, TelegramForbiddenError
 from aiogram.filters import Command, CommandStart
 from aiogram.filters.chat_member_updated import KICKED, MEMBER, ChatMemberUpdatedFilter
 from aiogram.types import CallbackQuery, ChatMemberUpdated, InaccessibleMessage, Message
@@ -124,11 +126,16 @@ def build_router(
                 )
 
     async def done_reply(cb: CallbackQuery, text: str) -> None:
-        """Turn an item reminder into its result: the buttons go away."""
+        """Show the result briefly, then remove the item reminder."""
         await cb.answer(text)
-        if cb.message is not None and not isinstance(cb.message, InaccessibleMessage):
-            with suppress(TelegramBadRequest):
-                await cb.message.edit_text(text)
+        msg = cb.message
+        if msg is None or isinstance(msg, InaccessibleMessage):
+            return
+        with suppress(TelegramBadRequest, TelegramForbiddenError):
+            await msg.edit_text(escape(text))
+        await sleep(5)
+        with suppress(TelegramBadRequest, TelegramForbiddenError):
+            await msg.delete()
 
     @router.callback_query(texts.TaskDone.filter())
     async def task_done(cb: CallbackQuery, callback_data: texts.TaskDone) -> None:
