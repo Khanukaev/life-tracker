@@ -9,19 +9,19 @@ from fastapi import APIRouter, Query
 from lifetracker.api.deps import Now, SessionDep, UserId
 from lifetracker.domain.enums import EnergyZone
 from lifetracker.domain.templates import HABIT_TEMPLATES
+from lifetracker.schemas.outlook import PlanView, ResultsView
 from lifetracker.schemas.views import (
     DayView,
     FeelIn,
     FeelOut,
     FeelResultOut,
-    GoalsView,
     NowView,
     ProfileView,
     ReviewView,
     SlotView,
     TasksView,
 )
-from lifetracker.services import feel, screens, views
+from lifetracker.services import feel, outlook, screens, views
 
 router = APIRouter(tags=["views"])
 
@@ -85,7 +85,7 @@ async def record_feel(
 
 @router.get("/views/profile", response_model=ProfileView)
 async def profile_view(session: SessionDep, user_id: UserId, now: Now) -> ProfileView:
-    """Goals preview, task counters, habits and spheres for the Profile tab."""
+    """Task counters and habits for the Profile tab."""
     return await screens.profile_view(session, user_id, now)
 
 
@@ -100,13 +100,25 @@ async def tasks_view(
     return await screens.tasks_view(session, user_id, now, view)
 
 
-@router.get("/views/goals", response_model=GoalsView)
-async def goals_view(session: SessionDep, user_id: UserId, now: Now) -> GoalsView:
-    """Goal cards with progress, recent history across goals and the archive."""
-    return await screens.goals_view(session, user_id, now)
-
-
 @router.get("/habit-templates")
 async def habit_templates(_: UserId) -> list[dict[str, object]]:
     """Optional starter habits for onboarding (neutral, editable after creation)."""
     return HABIT_TEMPLATES
+
+
+@router.get("/views/plan", response_model=PlanView)
+async def plan_view(session: SessionDep, user_id: UserId, now: Now) -> PlanView:
+    """«План»: overdue, the next days with their habit counts, tasks without a date."""
+    return await outlook.plan_view(session, user_id, now)
+
+
+@router.get("/views/results", response_model=ResultsView)
+async def results_view(
+    session: SessionDep,
+    user_id: UserId,
+    now: Now,
+    period: Literal["week", "month"] = "week",
+    anchor: date | None = None,
+) -> ResultsView:
+    """«Итоги» and their details: score, trend, habits, tasks, sleep, review, note."""
+    return await outlook.results_view(session, user_id, now, period, anchor)

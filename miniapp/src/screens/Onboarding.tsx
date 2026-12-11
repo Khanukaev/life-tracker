@@ -1,165 +1,91 @@
-import { useEffect, useState } from "preact/hooks";
-import { Icon, Switch } from "../components/ui";
-import { get, patch, post } from "../lib/api";
+/** First run (Onboard0): one screen and «Начать». */
+
+import type { ComponentChildren } from "preact";
+import { ClaudeLogo } from "../components/icons";
+import { patch } from "../lib/api";
 import { haptic } from "../lib/haptic";
-import { invalidate, setData } from "../lib/store";
-import { toast } from "../lib/toast";
-import type { HabitTemplate, Me } from "../lib/types";
+import { mutate, setData } from "../lib/store";
+import type { Me } from "../lib/types";
 
-const STEPS = 4;
-
-export function Onboarding({ me }: { me: Me }) {
-  const [step, setStep] = useState(0);
-  const [name, setName] = useState(me.first_name);
-  const [bed, setBed] = useState("23:30");
-  const [wake, setWake] = useState("07:30");
-  const [templates, setTemplates] = useState<HabitTemplate[]>([]);
-  const [picked, setPicked] = useState<Set<string>>(new Set());
-  const [remind, setRemind] = useState<string | null>("21:00");
-  const [morning, setMorning] = useState(true);
-  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
-
-  useEffect(() => {
-    void get<HabitTemplate[]>("/habit-templates").then((t) => setTemplates(Array.isArray(t) ? t : [])).catch(() => {});
-  }, []);
-
-  const finish = async (skip: boolean) => {
-    haptic.success();
-    const profile = skip ? { onboarded: true, timezone: tz } : { onboarded: true, first_name: name.trim() || me.first_name, timezone: tz, reminder_time: remind, morning_ping: morning };
-    setData<Me>("/me", (m) => ({ ...m, ...profile }));
-    try {
-      if (!skip) {
-        await patch("/settings", { bed_target: bed, usual_bed: bed, usual_wake: wake });
-        const chosen = templates.filter((t) => picked.has(t.key));
-        const spheres = new Map<string, string>();
-        for (const name of [...new Set(chosen.map((t) => t.sphere))]) {
-          const s = await post<{ id: string }>("/spheres", { name }).catch(() => null);
-          if (s) spheres.set(name, s.id);
-        }
-        for (const t of chosen) {
-          await post("/habits", { name: t.name, type: t.type, config: t.config ?? {}, schedule: t.schedule, sphere_id: spheres.get(t.sphere) ?? null });
-        }
-      }
-      await patch("/me", profile);
-    } catch {
-      toast("Что-то не сохранилось — проверь в Профиле");
-    }
-    invalidate("/me", "/views", "/settings");
-  };
-
-  const next = () => {
-    haptic.light();
-    if (step < STEPS - 1) setStep(step + 1);
-    else void finish(false);
-  };
-
+function Feature({ icon, title, text }: { icon: ComponentChildren; title: string; text: string }) {
   return (
-    <div class="page" style={{ paddingBottom: "40px" }}>
-      <header class="head head-row">
-        <div style={{ display: "flex", gap: "6px" }}>
-          {Array.from({ length: STEPS }, (_, i) => (
-            <span key={i} style={{ width: "24px", height: "4px", borderRadius: "2px", background: i <= step ? "var(--accent)" : "var(--fill-2)" }} />
-          ))}
-        </div>
-        <button class="btn" onClick={() => void finish(true)}>
-          Пропустить
-        </button>
-      </header>
-      <main class="main" style={{ paddingTop: "28px", gap: "24px" }}>
-        {step === 0 && (
-          <>
-            <h1 class="h1">Привет! Это твой трекер жизни</h1>
-            <p class="s" style={{ fontSize: "16px", lineHeight: "22px", margin: 0, color: "var(--soft)" }}>
-              Привычки, сон, энергия, задачи и цели — в одном месте. Всё настраивается под тебя, ничего лишнего.
-            </p>
-            <label class="grp row" style={{ background: "var(--card)", border: "1px solid var(--card-border)" }}>
-              <span class="s">Как тебя называть</span>
-              <input class="field" style={{ fontSize: "17px", textAlign: "right" }} value={name} onInput={(e) => setName((e.target as HTMLInputElement).value)} maxLength={64} />
-            </label>
-          </>
-        )}
-        {step === 1 && (
-          <>
-            <h1 class="h1">Режим сна</h1>
-            <p class="s" style={{ fontSize: "16px", lineHeight: "22px", margin: 0, color: "var(--soft)" }}>
-              От сна считается энергия на день и лучшие окна для сложных задач.
-            </p>
-            <div class="card list">
-              <div class="row">
-                <span class="t" style={{ flex: 1 }}>Ложусь обычно в</span>
-                <input type="time" class="pill-input" value={bed} onChange={(e) => setBed((e.target as HTMLInputElement).value)} />
-              </div>
-              <div class="row">
-                <span class="t" style={{ flex: 1 }}>Встаю в</span>
-                <input type="time" class="pill-input" value={wake} onChange={(e) => setWake((e.target as HTMLInputElement).value)} />
-              </div>
-              <div class="row">
-                <span class="t" style={{ flex: 1 }}>Часовой пояс</span>
-                <span class="s mono">{tz}</span>
-              </div>
-            </div>
-          </>
-        )}
-        {step === 2 && (
-          <>
-            <h1 class="h1">Привычки</h1>
-            <p class="s" style={{ fontSize: "16px", lineHeight: "22px", margin: 0, color: "var(--soft)" }}>
-              Выбери из шаблонов или начни с нуля. Названия, нормы и график потом меняются в Профиле.
-            </p>
-            <div class="card list">
-              {templates.map((t) => {
-                const on = picked.has(t.key);
-                return (
-                  <button
-                    class="row plain"
-                    key={t.key}
-                    onClick={() => {
-                      haptic.selection();
-                      const s = new Set(picked);
-                      if (on) s.delete(t.key);
-                      else s.add(t.key);
-                      setPicked(s);
-                    }}
-                  >
-                    <span class={`chk${on ? " on" : ""}`}>{on && <Icon name="check" />}</span>
-                    <span class="col-text">
-                      <span class="t">{t.name}</span>
-                      <span class="s">{t.hint}</span>
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </>
-        )}
-        {step === 3 && (
-          <>
-            <h1 class="h1">Напоминания</h1>
-            <p class="s" style={{ fontSize: "16px", lineHeight: "22px", margin: 0, color: "var(--soft)" }}>
-              Бот вечером пришлёт рейтинг дня и неотмеченные привычки — отметить можно прямо в чате.
-            </p>
-            <div class="card list">
-              <div class="row">
-                <span class="t" style={{ flex: 1 }}>Вечернее напоминание</span>
-                <Switch on={remind !== null} label="Вечернее напоминание" onChange={(on) => setRemind(on ? "21:00" : null)} />
-              </div>
-              {remind !== null && (
-                <div class="row">
-                  <span class="t" style={{ flex: 1 }}>Время</span>
-                  <input type="time" class="pill-input" value={remind} onChange={(e) => setRemind((e.target as HTMLInputElement).value)} />
-                </div>
-              )}
-              <div class="row">
-                <span class="t" style={{ flex: 1 }}>Утром «Как спал?»</span>
-                <Switch on={morning} label="Утреннее сообщение" onChange={setMorning} />
-              </div>
-            </div>
-          </>
-        )}
-        <button class="save" onClick={next}>
-          {step === 2 && picked.size === 0 ? "Начать с нуля" : step === STEPS - 1 ? "Готово" : "Дальше"}
-        </button>
-      </main>
+    <div style={{ display: "flex", gap: "14px", alignItems: "flex-start" }}>
+      <span style={{ width: 44, height: 44, flex: "none", borderRadius: 14, background: "rgba(255,255,255,0.08)", display: "flex", alignItems: "center", justifyContent: "center" }}>
+        {icon}
+      </span>
+      <span style={{ display: "flex", flexDirection: "column", gap: "2px", paddingTop: "2px" }}>
+        <span style={{ fontSize: "17px", fontWeight: 600 }}>{title}</span>
+        <span class="k-cap" style={{ fontSize: "15px", lineHeight: "20px" }}>
+          {text}
+        </span>
+      </span>
     </div>
   );
 }
+
+/** The Mini App opens only from the bot after /start: the name and the right to write are
+ * already there, so nothing is asked — one screen and «Начать». */
+export function Onboarding() {
+  const start = () => {
+    haptic.success();
+    void mutate({
+      apply: () => setData<Me>("/me", (m) => ({ ...m, onboarded: true })),
+      request: () => patch("/me", { onboarded: true }),
+    });
+  };
+  return (
+    <div class="k-page" style={{ minHeight: "100vh", paddingBottom: "120px" }}>
+      <div class="k-bg" aria-hidden="true" />
+      <header class="k-head" />
+      <main class="k-main">
+        <section style={{ padding: "28px 4px 0", display: "flex", flexDirection: "column", gap: "14px" }}>
+          <h1 style={{ margin: 0, fontSize: "36px", lineHeight: "42px", fontWeight: 700, letterSpacing: "-0.03em" }}>Здесь твой день</h1>
+          <p style={{ margin: "-6px 0 0", fontSize: "17px", lineHeight: "24px", color: "#d1d1d6", maxWidth: "340px" }}>
+            Привычки, дела и сон в одном месте. Без лишнего.
+          </p>
+        </section>
+        <div style={{ display: "flex", flexDirection: "column", gap: "22px", padding: "18px 4px 0" }}>
+          <Feature
+            icon={
+              <svg viewBox="0 0 24 24" aria-hidden="true" style={{ width: 22, height: 22, fill: "none", stroke: "#69ff79", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round" }}>
+                <circle cx="12" cy="12" r="8.5" />
+                <path d="M8.5 12.2l2.4 2.3 4.6-4.8" />
+              </svg>
+            }
+            title="Отмечай одним касанием"
+            text="Привычки и задачи на сегодня — в одном списке"
+          />
+          <Feature
+            icon={
+              <svg viewBox="0 0 16 16" aria-hidden="true" style={{ width: 20, height: 20, fill: "#c9b8ff" }}>
+                <path d="M9.2 1.2 3.4 9.1h3.9L6.6 14.8l5.9-8H8.6z" />
+              </svg>
+            }
+            title="Знай свою энергию"
+            text="По сну посчитаем, когда у тебя пик, а когда лучше отдохнуть"
+          />
+          <Feature
+            icon={
+              <svg viewBox="0 0 24 24" aria-hidden="true" style={{ width: 22, height: 22, fill: "none", stroke: "#8fa6e0", strokeWidth: 2, strokeLinecap: "round" }}>
+                <path d="M5 20v-6M12 20V5M19 20v-10" />
+              </svg>
+            }
+            title="Смотри итоги"
+            text="Неделя и месяц: что получается и что проседает"
+          />
+          <Feature
+            icon={<ClaudeLogo size={22} />}
+            title="Подключи Claude, если хочешь"
+            text="Он посмотрит твои дела, сон и подскажет, как сделать неделю легче и быть продуктивнее. Это можно сделать позже в профиле"
+          />
+        </div>
+      </main>
+      <div style={{ position: "fixed", left: "20px", right: "20px", bottom: "max(24px, calc(var(--safe-bottom) + 16px))", zIndex: 2 }}>
+        <button class="k-save" style={{ width: "100%" }} onClick={start}>
+          Начать
+        </button>
+      </div>
+    </div>
+  );
+}
+
