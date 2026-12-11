@@ -19,18 +19,46 @@ import type { DayView, Settings } from "../lib/types";
 const C = 140;
 const R = 118;
 const STEP = 5;
-const QUALITY: ["bad" | "ok" | "good", string][] = [["bad", "Плохо"], ["ok", "Нормально"], ["good", "Хорошо"]];
-const WD_ACC = ["воскресенье", "понедельник", "вторник", "среду", "четверг", "пятницу", "субботу"];
-const MON = ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"];
+const QUALITY: ["bad" | "ok" | "good", string][] = [
+  ["bad", "Плохо"],
+  ["ok", "Нормально"],
+  ["good", "Хорошо"],
+];
+const WD_ACC = [
+  "воскресенье",
+  "понедельник",
+  "вторник",
+  "среду",
+  "четверг",
+  "пятницу",
+  "субботу",
+];
+const MON = [
+  "января",
+  "февраля",
+  "марта",
+  "апреля",
+  "мая",
+  "июня",
+  "июля",
+  "августа",
+  "сентября",
+  "октября",
+  "ноября",
+  "декабря",
+];
 
 const norm = (m: number) => ((m % 1440) + 1440) % 1440;
-const hhmm = (m: number) => `${String(Math.floor(norm(m) / 60)).padStart(2, "0")}:${String(norm(m) % 60).padStart(2, "0")}`;
+const hhmm = (m: number) =>
+  `${String(Math.floor(norm(m) / 60)).padStart(2, "0")}:${String(norm(m) % 60).padStart(2, "0")}`;
 const pt = (m: number): [number, number] => {
   const a = ((norm(m) % 720) / 720) * 2 * Math.PI;
   return [C + R * Math.sin(a), C - R * Math.cos(a)];
 };
-const durText = (m: number) => `${Math.floor(m / 60)} ч${m % 60 ? ` ${m % 60} м` : ""}`;
-const hm = (m: number) => `${m >= 60 ? `${Math.floor(m / 60)} ч${m % 60 ? " " : ""}` : ""}${m % 60 ? `${m % 60} мин` : ""}`;
+const durText = (m: number) =>
+  `${Math.floor(m / 60)} ч${m % 60 ? ` ${m % 60} м` : ""}`;
+const hm = (m: number) =>
+  `${m >= 60 ? `${Math.floor(m / 60)} ч${m % 60 ? " " : ""}` : ""}${m % 60 ? `${m % 60} мин` : ""}`;
 
 /** A dial position (0…715, twelve hours) → the real clock time for that handle. */
 function place(which: "b" | "w", v: number): number {
@@ -41,7 +69,14 @@ function place(which: "b" | "w", v: number): number {
 /** Track and 48 ticks (hours long): drawn once, never diffed again. */
 const Face = memo(() => (
   <g>
-    <circle cx={C} cy={C} r={R} fill="none" stroke="#141414" stroke-width="14" />
+    <circle
+      cx={C}
+      cy={C}
+      r={R}
+      fill="none"
+      stroke="#141414"
+      stroke-width="14"
+    />
     {Array.from({ length: 48 }, (_, i) => {
       const a = (i / 48) * 2 * Math.PI;
       const major = i % 4 === 0;
@@ -62,13 +97,33 @@ const Face = memo(() => (
   </g>
 ));
 
-function Knob({ m, color, label, children }: { m: number; color: string; label: string; children: preact.ComponentChildren }) {
+function Knob({
+  m,
+  color,
+  label,
+  children,
+}: {
+  m: number;
+  color: string;
+  label: string;
+  children: preact.ComponentChildren;
+}) {
   const [x, y] = pt(m);
   return (
-    <g transform={`translate(${x.toFixed(1)} ${y.toFixed(1)})`} aria-label={label}>
+    <g
+      transform={`translate(${x.toFixed(1)} ${y.toFixed(1)})`}
+      aria-label={label}
+    >
       <circle r="22" fill="transparent" />
       <circle r="12" fill="#0a0a0a" stroke={color} stroke-width="2" />
-      <g transform="translate(-6 -6) scale(0.5)" fill="none" stroke={color} stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+      <g
+        transform="translate(-6 -6) scale(0.5)"
+        fill="none"
+        stroke={color}
+        stroke-width="2.6"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
         {children}
       </g>
     </g>
@@ -77,7 +132,19 @@ function Knob({ m, color, label, children }: { m: number; color: string; label: 
 
 function Moon14({ color }: { color: string }) {
   return (
-    <svg viewBox="0 0 24 24" aria-hidden="true" style={{ width: 14, height: 14, fill: "none", stroke: color, strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round" }}>
+    <svg
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+      style={{
+        width: 14,
+        height: 14,
+        fill: "none",
+        stroke: color,
+        strokeWidth: 2,
+        strokeLinecap: "round",
+        strokeLinejoin: "round",
+      }}
+    >
       <path d={MOON} />
     </svg>
   );
@@ -85,7 +152,19 @@ function Moon14({ color }: { color: string }) {
 
 function Sun14({ color }: { color: string }) {
   return (
-    <svg viewBox="0 0 24 24" aria-hidden="true" style={{ width: 14, height: 14, fill: "none", stroke: color, strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round" }}>
+    <svg
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+      style={{
+        width: 14,
+        height: 14,
+        fill: "none",
+        stroke: color,
+        strokeWidth: 2,
+        strokeLinecap: "round",
+        strokeLinejoin: "round",
+      }}
+    >
       <circle cx="12" cy="12" r="4" />
       <path d={SUN_RAYS} />
     </svg>
@@ -94,22 +173,35 @@ function Sun14({ color }: { color: string }) {
 
 export function SleepSheet({ date }: { date: string }) {
   const today = entry<DayView>("/views/day").value.data?.today;
-  const day = resource<DayView>(dayKey(date === today ? null : date)).value.data;
+  const day = resource<DayView>(dayKey(date === today ? null : date)).value
+    .data;
   const st = resource<Settings>("/settings").value.data;
   const logged = day?.sleep ?? null;
-  const [bed, setBed] = useState(() => norm(toMin(logged?.bed ?? st?.usual_bed ?? "23:30")!));
-  const [wake, setWake] = useState(() => norm(toMin(logged?.wake ?? st?.usual_wake ?? "07:30")!));
-  const [q, setQ] = useState<number>(() => (logged ? QUALITY.findIndex(([v]) => v === logged.quality) : -1));
+  const [bed, setBed] = useState(() =>
+    norm(toMin(logged?.bed ?? st?.usual_bed ?? "23:30")!),
+  );
+  const [wake, setWake] = useState(() =>
+    norm(toMin(logged?.wake ?? st?.usual_wake ?? "07:30")!),
+  );
+  const [q, setQ] = useState(-1); // nothing underlined by default
   const [moved, setMoved] = useState(false);
   const [dragging, setDragging] = useState(false);
-  const drag = useRef<{ which: "b" | "w"; frame: number; next: number } | null>(null);
+  const drag = useRef<{ which: "b" | "w"; frame: number; next: number } | null>(
+    null,
+  );
 
   const dur = norm(wake - bed);
   const need = Math.round((st?.sleep_need_h ?? 8) * 60);
   const diff = dur - need;
-  const vsNorm = diff === 0 ? "в норме" : `на ${hm(Math.abs(diff))} ${diff < 0 ? "меньше" : "больше"} нормы`;
+  const vsNorm =
+    diff === 0
+      ? "в норме"
+      : `на ${hm(Math.abs(diff))} ${diff < 0 ? "меньше" : "больше"} нормы`;
   const d = parseDate(date);
-  const hint = moved || logged ? `Ночь на ${WD_ACC[d.getUTCDay()]}, ${d.getUTCDate()} ${MON[d.getUTCMonth()]}` : "Обычное время — подвинь, если было иначе";
+  const hint =
+    moved || logged
+      ? `Ночь на ${WD_ACC[d.getUTCDay()]}, ${d.getUTCDate()} ${MON[d.getUTCMonth()]}`
+      : "Обычное время — подвинь, если было иначе";
 
   const [bx, by] = pt(bed);
   const [wx, wy] = pt(wake);
@@ -167,7 +259,12 @@ export function SleepSheet({ date }: { date: string }) {
     setDragging(false);
   };
   const key = (which: "b" | "w") => (e: KeyboardEvent) => {
-    const step = e.key === "ArrowUp" || e.key === "ArrowRight" ? STEP : e.key === "ArrowDown" || e.key === "ArrowLeft" ? -STEP : 0;
+    const step =
+      e.key === "ArrowUp" || e.key === "ArrowRight"
+        ? STEP
+        : e.key === "ArrowDown" || e.key === "ArrowLeft"
+          ? -STEP
+          : 0;
     if (!step) return;
     e.preventDefault();
     setMoved(true);
@@ -176,8 +273,16 @@ export function SleepSheet({ date }: { date: string }) {
 
   const save = async () => {
     if (dur < 30) return;
-    const quality = q >= 0 ? QUALITY[q]![0] : undefined;
-    if (await saveSleep(date, { bed: hhmm(bed), wake: hhmm(wake), ...(quality ? { quality } : {}) }, dur)) closeSheet();
+    // Untouched answer keeps what was saved before (the server would reset it to «ok»).
+    const quality = q >= 0 ? QUALITY[q]![0] : logged?.quality;
+    if (
+      await saveSleep(
+        date,
+        { bed: hhmm(bed), wake: hhmm(wake), ...(quality ? { quality } : {}) },
+        dur,
+      )
+    )
+      closeSheet();
   };
 
   return (
@@ -223,8 +328,24 @@ export function SleepSheet({ date }: { date: string }) {
             </filter>
           </defs>
           <Face />
-          {!dragging && <path d={arc} fill="none" stroke="url(#k-sg)" stroke-width="14" stroke-linecap="round" opacity="0.45" filter="url(#k-glow)" />}
-          <path d={arc} fill="none" stroke="url(#k-sg)" stroke-width="12" stroke-linecap="round" />
+          {!dragging && (
+            <path
+              d={arc}
+              fill="none"
+              stroke="url(#k-sg)"
+              stroke-width="14"
+              stroke-linecap="round"
+              opacity="0.45"
+              filter="url(#k-glow)"
+            />
+          )}
+          <path
+            d={arc}
+            fill="none"
+            stroke="url(#k-sg)"
+            stroke-width="12"
+            stroke-linecap="round"
+          />
           <Knob m={bed} color="#a98cff" label="Отбой">
             <path d={MOON} />
           </Knob>
@@ -237,8 +358,22 @@ export function SleepSheet({ date }: { date: string }) {
           <b>{durText(dur)}</b>
           <span>{vsNorm}</span>
         </div>
-        <span class="k-sr" role="slider" tabIndex={0} aria-label="Лёг" aria-valuetext={hhmm(bed)} onKeyDown={key("b")} />
-        <span class="k-sr" role="slider" tabIndex={0} aria-label="Встал" aria-valuetext={hhmm(wake)} onKeyDown={key("w")} />
+        <span
+          class="k-sr"
+          role="slider"
+          tabIndex={0}
+          aria-label="Лёг"
+          aria-valuetext={hhmm(bed)}
+          onKeyDown={key("b")}
+        />
+        <span
+          class="k-sr"
+          role="slider"
+          tabIndex={0}
+          aria-label="Встал"
+          aria-valuetext={hhmm(wake)}
+          onKeyDown={key("w")}
+        />
       </div>
       <div class="k-hr" aria-hidden="true" />
       <div class="k-ask2">
@@ -264,4 +399,3 @@ export function SleepSheet({ date }: { date: string }) {
     </Sheet>
   );
 }
-

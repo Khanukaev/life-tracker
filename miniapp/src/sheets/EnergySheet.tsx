@@ -1,5 +1,5 @@
 /** Energy for the day (design-v2 EnergyLines3 and the EnergyShadcn* states): what to do now,
- * the forecast as a shadcn-style gradient area coloured by zone, a finger scrub in 30-minute
+ * the forecast as a shadcn-style gradient area coloured by zone, a finger scrub in 5-minute
  * steps, «i» with a short explanation and «Как ты себя чувствуешь?».
  *
  * The chart is drawn at its real pixel width (no SVG scaling), and the scrub only moves one
@@ -20,11 +20,26 @@ const DAY0 = 300; // the curve starts at 05:00, one point every 5 minutes
 const H = 180;
 const TOP = 8;
 const BOTTOM = 174;
-const COLOR: Record<string, string> = { focus: "#a082ff", steady: "#64a0ff", recharge: "#7c7c8a", sleep: "#7c7c8a" };
-const ZONE: Record<string, string> = { focus: "Пик", steady: "Нейтрально", recharge: "Восстановление", sleep: "Сон" };
-const FEEL: ["low" | "ok" | "high", string][] = [["low", "Плохо"], ["ok", "Нормально"], ["high", "Хорошо"]];
+const COLOR: Record<string, string> = {
+  focus: "#a082ff",
+  steady: "#64a0ff",
+  recharge: "#7c7c8a",
+  sleep: "#7c7c8a",
+};
+const ZONE: Record<string, string> = {
+  focus: "Пик",
+  steady: "Нейтрально",
+  recharge: "Восстановление",
+  sleep: "Сон",
+};
+const FEEL: ["low" | "ok" | "high", string][] = [
+  ["low", "Плохо"],
+  ["ok", "Нормально"],
+  ["high", "Хорошо"],
+];
 
-const yOf = (v: number) => BOTTOM - (Math.max(0, Math.min(100, v)) / 100) * (BOTTOM - TOP);
+const yOf = (v: number) =>
+  BOTTOM - (Math.max(0, Math.min(100, v)) / 100) * (BOTTOM - TOP);
 
 interface Pt {
   t: number; // minute of the logical day
@@ -34,8 +49,13 @@ interface Pt {
   zone: string;
 }
 
-/** Samples every 30 minutes over the waking part of the curve. */
-function samples(curve: (number | null)[], zoneAt: (m: number) => string, W: number): Pt[] {
+/** Points of the waking part of the curve, every `step` × 5 minutes. */
+function samples(
+  curve: (number | null)[],
+  zoneAt: (m: number) => string,
+  W: number,
+  step = 6,
+): Pt[] {
   const i0 = curve.findIndex((v) => v != null);
   if (i0 < 0) return [];
   let i1 = curve.length - 1;
@@ -46,9 +66,15 @@ function samples(curve: (number | null)[], zoneAt: (m: number) => string, W: num
   const add = (i: number) => {
     const t = DAY0 + i * 5;
     const v = curve[i] ?? 0;
-    out.push({ t, v, x: ((t - t0) / Math.max(1, t1 - t0)) * W, y: yOf(v), zone: zoneAt(t) });
+    out.push({
+      t,
+      v,
+      x: ((t - t0) / Math.max(1, t1 - t0)) * W,
+      y: yOf(v),
+      zone: zoneAt(t),
+    });
   };
-  for (let i = i0; i < i1; i += 6) add(i);
+  for (let i = i0; i < i1; i += step) add(i);
   add(i1);
   return out;
 }
@@ -73,10 +99,32 @@ function bestTask(tasks: DayTask[] | undefined): DayTask | undefined {
   return open.find((t) => t.fresh) ?? open.find((t) => t.important) ?? open[0];
 }
 
-function Tip({ x, y, W, title, zone, value, live }: { x: number; y: number; W: number; title: string; zone: string; value: string; live?: boolean }) {
+function Tip({
+  x,
+  y,
+  W,
+  title,
+  zone,
+  value,
+  live,
+}: {
+  x: number;
+  y: number;
+  W: number;
+  title: string;
+  zone: string;
+  value: string;
+  live?: boolean;
+}) {
   const left = x + 10 + 120 <= W ? x + 10 : Math.max(0, x - 10 - 120);
   return (
-    <div class={`k-etip${live ? " live" : ""}`} style={{ transform: `translate3d(${left.toFixed(1)}px, ${y < 100 ? 118 : 14}px, 0)` }} role={live ? "status" : undefined}>
+    <div
+      class={`k-etip${live ? " live" : ""}`}
+      style={{
+        transform: `translate3d(${left.toFixed(1)}px, ${y < 100 ? 118 : 14}px, 0)`,
+      }}
+      role={live ? "status" : undefined}
+    >
       <div>{title}</div>
       <div>
         <i style={{ background: COLOR[zone] }} />
@@ -94,7 +142,10 @@ export function EnergySheet() {
   const [info, setInfo] = useState(false);
   const [scrub, setScrub] = useState<number | null>(null);
   const [picked, setPicked] = useState<number | null>(null);
-  const [before, setBefore] = useState<{ curve: (number | null)[]; at: string } | null>(null);
+  const [before, setBefore] = useState<{
+    curve: (number | null)[];
+    at: string;
+  } | null>(null);
   const box = useRef<HTMLDivElement>(null);
 
   useLayoutEffect(() => {
@@ -106,8 +157,11 @@ export function EnergySheet() {
     return () => ro.disconnect();
   }, [!!nv]);
 
-  const zoneAt = (m: number) => nv?.windows.find((w) => w.start <= m && m < w.end)?.zone ?? "recharge";
+  const zoneAt = (m: number) =>
+    nv?.windows.find((w) => w.start <= m && m < w.end)?.zone ?? "recharge";
   const P = nv && W ? samples(nv.curve, zoneAt, W) : [];
+  // The line is drawn through 30-minute points; the finger reads every 5 minutes.
+  const F = nv && W ? samples(nv.curve, zoneAt, W, 1) : [];
   const t0 = P[0]?.t ?? 0;
   const t1 = P[P.length - 1]?.t ?? 1;
   const xOf = (m: number) => ((m - t0) / Math.max(1, t1 - t0)) * W;
@@ -116,9 +170,9 @@ export function EnergySheet() {
   const nowX = nv ? xOf(nv.now_min) : 0;
   const nowY = nv?.idx != null ? yOf(nv.idx) : 0;
   const line = smooth(P);
-  const oldLine = before && nv && W ? smooth(samples(before.curve, zoneAt, W)) : "";
-  const lastFeel = nv?.last_feel ? FEEL.findIndex(([v]) => v === nv.last_feel!.v) : -1;
-  const feel = picked ?? lastFeel;
+  const oldLine =
+    before && nv && W ? smooth(samples(before.curve, zoneAt, W)) : "";
+  const feel = picked ?? -1; // nothing underlined until marked in this drawer
 
   // ---- what to do now ----
   let title = "";
@@ -150,10 +204,14 @@ export function EnergySheet() {
       );
     } else if (nv.zone === "steady") {
       title = "Сейчас нейтрально";
-      sub = next ? `Следующий пик примерно в ${next}. Пока подойдут обычные дела` : "Подойдут обычные дела";
+      sub = next
+        ? `Следующий пик примерно в ${next}. Пока подойдут обычные дела`
+        : "Подойдут обычные дела";
     } else if (nv.zone === "recharge") {
       title = "Время восстановления";
-      sub = next ? `Следующий пик примерно в ${next}. До него лучше отдохнуть` : "Сложное лучше оставить на завтра — отдохни";
+      sub = next
+        ? `Следующий пик примерно в ${next}. До него лучше отдохнуть`
+        : "Сложное лучше оставить на завтра — отдохни";
     } else {
       title = "Сейчас время сна";
       sub = "Энергия появится после подъёма";
@@ -164,7 +222,8 @@ export function EnergySheet() {
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
     const x = e.clientX - r.left;
     let k = 0;
-    for (let i = 1; i < P.length; i++) if (Math.abs(P[i]!.x - x) < Math.abs(P[k]!.x - x)) k = i;
+    for (let i = 1; i < F.length; i++)
+      if (Math.abs(F[i]!.x - x) < Math.abs(F[k]!.x - x)) k = i;
     if (k !== scrub) {
       if (scrub != null) haptic.selection();
       setScrub(k);
@@ -180,38 +239,57 @@ export function EnergySheet() {
     else setPicked(null);
   };
 
-  const sp = scrub != null ? P[scrub] : undefined;
-  const stops = P.map((p) => <stop key={p.t} offset={(p.x / W).toFixed(4)} stop-color={COLOR[p.zone]} />);
+  const sp = scrub != null ? F[scrub] : undefined;
+  const stops = P.map((p) => (
+    <stop key={p.t} offset={(p.x / W).toFixed(4)} stop-color={COLOR[p.zone]} />
+  ));
 
   return (
     <Sheet label="Энергия" cls="k-drawer k-dr-energy">
-      {info && <div class="k-einfo-ov" aria-hidden="true" onClick={() => setInfo(false)} />}
+      <div
+        class={`k-einfo-ov${info ? " on" : ""}`}
+        aria-hidden="true"
+        onClick={() => setInfo(false)}
+      />
       <div class="k-ehead">
         <div class="k-dhead">
           <h2>{title || " "}</h2>
           <p>{sub}</p>
         </div>
-        <button class="k-btnreset k-einfo-btn" aria-label="Как работает эта шторка" aria-expanded={info} onClick={() => setInfo(!info)}>
+        <button
+          class="k-btnreset k-einfo-btn"
+          aria-label="Как работает эта шторка"
+          aria-expanded={info}
+          onClick={() => setInfo(!info)}
+        >
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <circle cx="12" cy="12" r="10" />
             <path d="M12 16v-4M12 8h.01" />
           </svg>
         </button>
-        {info && (
-          <div class="k-einfo" role="note">
-            <i aria-hidden="true" />
-            <b>Как это работает</b>
-            <span>Это прогноз энергии на каждый час, из 100. Считаем по сну этой и прошлых ночей.</span>
-            <span>
-              <span style={{ color: COLOR.focus }}>Пик</span> — максимальная продуктивность.
-              <br />
-              <span style={{ color: COLOR.steady }}>Нейтрально</span> — для обычных дел.
-              <br />
-              <span style={{ color: "#c7c7cc" }}>Восстановление</span> — для отдыха.
-            </span>
-            <span>Отметка самочувствия поправит прогноз на остаток дня.</span>
-          </div>
-        )}
+        <div
+          class={`k-einfo${info ? " on" : ""}`}
+          role="note"
+          aria-hidden={!info}
+        >
+          <i aria-hidden="true" />
+          <b>Как это работает</b>
+          <span>
+            Это прогноз энергии на каждый час, из 100. Считаем по сну этой и
+            прошлых ночей.
+          </span>
+          <span>
+            <span style={{ color: COLOR.focus }}>Пик</span> — максимальная
+            продуктивность.
+            <br />
+            <span style={{ color: COLOR.steady }}>Нейтрально</span> — для
+            обычных дел.
+            <br />
+            <span style={{ color: "#c7c7cc" }}>Восстановление</span> — для
+            отдыха.
+          </span>
+          <span>Отметка самочувствия поправит прогноз на остаток дня.</span>
+        </div>
       </div>
       {approx && nv?.today && (
         <button
@@ -221,7 +299,19 @@ export function EnergySheet() {
             openSheet("sleep", { date: nv.today });
           }}
         >
-          <svg viewBox="0 0 24 24" aria-hidden="true" style={{ width: 16, height: 16, fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round" }}>
+          <svg
+            viewBox="0 0 24 24"
+            aria-hidden="true"
+            style={{
+              width: 16,
+              height: 16,
+              fill: "none",
+              stroke: "currentColor",
+              strokeWidth: 2,
+              strokeLinecap: "round",
+              strokeLinejoin: "round",
+            }}
+          >
             <path d={MOON} />
           </svg>
           Отметить сон
@@ -255,48 +345,135 @@ export function EnergySheet() {
               aria-label={`Энергия по часам${approx ? " (примерно)" : ""}${nowIn ? `: сейчас ${approx ? "≈" : ""}${nv!.idx}, ${ZONE[nv!.zone]?.toLowerCase() ?? ""}` : ""}`}
             >
               <defs>
-                <linearGradient id="k-ez" x1="0" x2={W} y1="0" y2="0" gradientUnits="userSpaceOnUse">
+                <linearGradient
+                  id="k-ez"
+                  x1="0"
+                  x2={W}
+                  y1="0"
+                  y2="0"
+                  gradientUnits="userSpaceOnUse"
+                >
                   {stops}
                 </linearGradient>
                 <linearGradient id="k-ev" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="5%" stop-color="#fff" stop-opacity="0.8" />
                   <stop offset="95%" stop-color="#fff" stop-opacity="0.1" />
                 </linearGradient>
-                <mask id="k-em" maskUnits="userSpaceOnUse" x="0" y="0" width={W} height={H}>
-                  <rect x="0" y={TOP} width={W} height={BOTTOM - TOP} fill="url(#k-ev)" />
+                <mask
+                  id="k-em"
+                  maskUnits="userSpaceOnUse"
+                  x="0"
+                  y="0"
+                  width={W}
+                  height={H}
+                >
+                  <rect
+                    x="0"
+                    y={TOP}
+                    width={W}
+                    height={BOTTOM - TOP}
+                    fill="url(#k-ev)"
+                  />
                 </mask>
               </defs>
               {[25, 50, 75, 100].map((v) => (
-                <line key={v} x1="0" x2={W} y1={yOf(v)} y2={yOf(v)} stroke="#1f1f1f" />
+                <line
+                  key={v}
+                  x1="0"
+                  x2={W}
+                  y1={yOf(v)}
+                  y2={yOf(v)}
+                  stroke="#1f1f1f"
+                />
               ))}
-              <path d={`${line} L${W},${BOTTOM} L0,${BOTTOM} Z`} fill="url(#k-ez)" fill-opacity={approx ? 0.22 : 0.4} mask="url(#k-em)" />
-              {oldLine && <path d={oldLine} fill="none" stroke="#6b6b6b" stroke-width="1.5" stroke-dasharray="3 4" />}
-              <path d={line} fill="none" stroke="url(#k-ez)" stroke-width="2" stroke-dasharray={approx ? "5 4" : undefined} />
+              <path
+                d={`${line} L${W},${BOTTOM} L0,${BOTTOM} Z`}
+                fill="url(#k-ez)"
+                fill-opacity={approx ? 0.22 : 0.4}
+                mask="url(#k-em)"
+              />
+              {oldLine && (
+                <path
+                  d={oldLine}
+                  fill="none"
+                  stroke="#6b6b6b"
+                  stroke-width="1.5"
+                  stroke-dasharray="3 4"
+                />
+              )}
+              <path
+                d={line}
+                fill="none"
+                stroke="url(#k-ez)"
+                stroke-width="2"
+                stroke-dasharray={approx ? "5 4" : undefined}
+              />
               {nowIn && !sp && (
                 <>
-                  <line x1={nowX} x2={nowX} y1={TOP} y2={BOTTOM} stroke="#3d3d3d" />
-                  <circle cx={nowX} cy={nowY} r="4.5" fill={COLOR[nv!.zone] ?? COLOR.steady} stroke="#000" stroke-width="2" />
+                  <line
+                    x1={nowX}
+                    x2={nowX}
+                    y1={TOP}
+                    y2={BOTTOM}
+                    stroke="#3d3d3d"
+                  />
+                  <circle
+                    cx={nowX}
+                    cy={nowY}
+                    r="4.5"
+                    fill={COLOR[nv!.zone] ?? COLOR.steady}
+                    stroke="#000"
+                    stroke-width="2"
+                  />
                 </>
               )}
             </svg>
           )}
-          {sp ? (
+          {sp && (
             <>
-              <i class="k-escrub" style={{ transform: `translate3d(${sp.x.toFixed(1)}px, 0, 0)` }} />
-              <i class="k-edot" style={{ transform: `translate3d(${sp.x.toFixed(1)}px, ${sp.y.toFixed(1)}px, 0)`, background: COLOR[sp.zone] }} />
-              <Tip x={sp.x} y={sp.y} W={W} title={hhmm(sp.t)} zone={sp.zone} value={`${approx ? "≈" : ""}${sp.v}`} live />
+              <i
+                class="k-escrub"
+                style={{ transform: `translate3d(${sp.x.toFixed(1)}px, 0, 0)` }}
+              />
+              <i
+                class="k-edot"
+                style={{
+                  transform: `translate3d(${sp.x.toFixed(1)}px, ${sp.y.toFixed(1)}px, 0)`,
+                  background: COLOR[sp.zone],
+                }}
+              />
+              <Tip
+                x={sp.x}
+                y={sp.y}
+                W={W}
+                title={hhmm(sp.t)}
+                zone={sp.zone}
+                value={`${approx ? "≈" : ""}${sp.v}`}
+                live
+              />
             </>
-          ) : (
-            nowIn && <Tip x={nowX} y={nowY} W={W} title={`Сейчас, ${hhmm(nv!.now_min)}`} zone={nv!.zone} value={`${approx ? "≈" : ""}${nv!.idx}`} />
           )}
-          {!nv && <div class="k-sk" style={{ height: H }} aria-label="Загружаю прогноз" role="status" />}
+          {!nv && (
+            <div
+              class="k-sk"
+              style={{ height: H }}
+              aria-label="Загружаю прогноз"
+              role="status"
+            />
+          )}
         </div>
         <div class="k-exlab k-mono" aria-hidden="true">
           {P.length > 1 &&
             [0, 0.25, 0.5, 0.75, 1].map((f, i) => {
               const m = Math.round((t0 + (t1 - t0) * f) / 30) * 30;
               return (
-                <span key={i} style={{ left: `${f * 100}%`, transform: `translateX(${i === 0 ? "0" : i === 4 ? "-100%" : "-50%"})` }}>
+                <span
+                  key={i}
+                  style={{
+                    left: `${f * 100}%`,
+                    transform: `translateX(${i === 0 ? "0" : i === 4 ? "-100%" : "-50%"})`,
+                  }}
+                >
                   {hhmm(i === 0 ? t0 : i === 4 ? t1 : m)}
                 </span>
               );
@@ -316,7 +493,11 @@ export function EnergySheet() {
         <div>Как ты себя чувствуешь?</div>
         <div role="group" aria-label="Самочувствие" class="k-under">
           {FEEL.map(([, t], i) => (
-            <button key={t} aria-pressed={feel === i} onClick={() => void choose(i)}>
+            <button
+              key={t}
+              aria-pressed={feel === i}
+              onClick={() => void choose(i)}
+            >
               {t}
             </button>
           ))}
@@ -324,7 +505,12 @@ export function EnergySheet() {
         {before && (
           <p role="status" class="k-emarked">
             <svg viewBox="0 0 20 4" aria-hidden="true">
-              <path d="M0 2h20" stroke="#6b6b6b" stroke-width="1.5" stroke-dasharray="3 4" />
+              <path
+                d="M0 2h20"
+                stroke="#6b6b6b"
+                stroke-width="1.5"
+                stroke-dasharray="3 4"
+              />
             </svg>
             Отмечено в {before.at}. Пунктир — прогноз до отметки
           </p>
