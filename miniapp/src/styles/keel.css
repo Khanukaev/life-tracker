@@ -5,6 +5,39 @@
    Performance rule: backdrop-filter ONLY on the tab bar, sheets and the toast. Animations
    only on transform, opacity and SVG. */
 
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+html,
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+  -webkit-font-smoothing: antialiased;
+  letter-spacing: -0.01em;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-y: auto;
+}
+button,
+input,
+textarea,
+select {
+  font: inherit;
+  color: inherit;
+}
+button:disabled {
+  cursor: default;
+}
+a {
+  color: inherit;
+}
+[hidden] {
+  display: none !important;
+}
+
 .k-n {
   font-variant-numeric: tabular-nums;
   font-feature-settings: "tnum";
@@ -16,7 +49,11 @@
   top: 0;
   height: 560px;
   pointer-events: none;
-  background: radial-gradient(520px 360px at 50% -60px, rgba(120, 140, 190, 0.16), transparent 72%);
+  background: radial-gradient(
+    520px 360px at 50% -60px,
+    rgba(120, 140, 190, 0.16),
+    transparent 72%
+  );
 }
 .k-page {
   position: relative;
@@ -73,7 +110,8 @@
 /* ---------- header ---------- */
 .k-head {
   position: relative;
-  padding: max(16px, calc(var(--safe-top) + var(--content-top) + 8px)) 16px 0 20px;
+  padding: max(16px, calc(var(--safe-top) + var(--content-top) + 8px)) 16px 0
+    20px;
 }
 .k-headrow {
   display: flex;
@@ -91,6 +129,20 @@
 .k-h1.detail {
   font-size: 28px;
   line-height: 35px;
+}
+.k-h1:has(.k-detail-title) {
+  min-width: 0;
+  width: 100%;
+}
+.k-detail-title {
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 0;
+  background: transparent;
+  font: inherit;
+  letter-spacing: inherit;
 }
 .k-energy {
   height: 44px;
@@ -291,8 +343,9 @@
   position: absolute;
   left: -40px;
   right: -40px;
-  top: -50px;
-  bottom: -40px;
+  /* Let the gradient reach transparent before the glow layer's vertical edges. */
+  top: -120px;
+  bottom: -120px;
   pointer-events: none;
 }
 .k-pct {
@@ -358,7 +411,14 @@
   border: 1px solid transparent;
   background:
     linear-gradient(#0a0a0d, #0a0a0d) padding-box,
-    linear-gradient(120deg, rgba(160, 130, 255, 0.95) 0%, rgba(160, 130, 255, 0.25) 35%, rgba(110, 140, 255, 0.25) 65%, rgba(110, 140, 255, 0.95) 100%) border-box;
+    linear-gradient(
+        120deg,
+        rgba(160, 130, 255, 0.95) 0%,
+        rgba(160, 130, 255, 0.25) 35%,
+        rgba(110, 140, 255, 0.25) 65%,
+        rgba(110, 140, 255, 0.95) 100%
+      )
+      border-box;
   box-shadow:
     -34px -26px 70px -18px rgba(140, 105, 255, 0.45),
     34px 30px 70px -18px rgba(84, 120, 255, 0.55);
@@ -366,7 +426,14 @@
 .k-sum.claude {
   background:
     linear-gradient(#0a0a0d, #0a0a0d) padding-box,
-    linear-gradient(120deg, rgba(255, 138, 92, 0.95) 0%, rgba(255, 138, 92, 0.25) 35%, rgba(110, 140, 255, 0.25) 65%, rgba(110, 140, 255, 0.95) 100%) border-box;
+    linear-gradient(
+        120deg,
+        rgba(255, 138, 92, 0.95) 0%,
+        rgba(255, 138, 92, 0.25) 35%,
+        rgba(110, 140, 255, 0.25) 65%,
+        rgba(110, 140, 255, 0.95) 100%
+      )
+      border-box;
   box-shadow:
     -34px -26px 70px -18px rgba(255, 112, 64, 0.45),
     34px 30px 70px -18px rgba(84, 120, 255, 0.55);
@@ -687,47 +754,109 @@
   pointer-events: auto;
 }
 .k-glass {
-  background: rgba(28, 28, 32, 0.72);
-  backdrop-filter: blur(24px) saturate(180%);
-  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  /* A smaller blur radius looks the same over the dark page and costs much less in Chrome,
+     which re-blurs what is under a fixed element on every scroll frame. */
+  background: rgba(28, 28, 32, 0.8);
+  backdrop-filter: blur(14px) saturate(160%);
+  -webkit-backdrop-filter: blur(14px) saturate(160%);
   border: 1px solid rgba(255, 255, 255, 0.12);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
 }
 .k-nav {
+  position: relative;
+  contain: layout;
   display: flex;
   align-items: center;
   gap: 6px;
   padding: 6px;
+  border: 1px solid transparent;
   border-radius: 999px;
 }
+.k-nav-glass {
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+}
+.k-nav [data-tab-motion],
+.k-fab[data-tab-motion] {
+  transform-origin: left center;
+}
 .k-nav button {
+  position: relative;
   appearance: none;
   border: 0;
   font: inherit;
   cursor: pointer;
   height: 48px;
   width: 48px;
+  flex: none;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.1);
+  background: transparent;
   color: #f5f5f7;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
+  padding: 0;
   font-size: 15px;
   font-weight: 600;
-  transition:
-    background-color 0.2s ease-out,
-    color 0.2s ease-out;
+}
+.k-nav-bg,
+.k-nav-bg::before {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+.k-nav-bg {
+  background: rgba(255, 255, 255, 0.1);
+  pointer-events: none;
+}
+.k-nav-bg::before {
+  content: "";
+  background: #f5f5f7;
+  opacity: 0;
+}
+.k-nav-content {
+  position: absolute;
+  inset: 0 auto 0 13.5px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;
 }
 .k-nav button[aria-current="page"] {
-  width: auto;
-  padding: 0 20px 0 16px;
-  background: #f5f5f7;
   color: #000;
+}
+.k-nav button[aria-current="page"] .k-nav-bg::before {
+  opacity: 1;
+}
+.k-nav .lbl {
+  white-space: nowrap;
+  opacity: 0;
+}
+.k-nav button[aria-current="page"] .lbl {
+  opacity: 1;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .k-tabbar[data-tab-animate] .k-nav-bg::before {
+    transition: opacity 0.22s ease-out;
+  }
+  .k-tabbar[data-tab-animate] .k-nav .lbl {
+    transition: opacity 0.12s ease-out;
+  }
+  .k-tabbar[data-tab-animate] .k-nav [aria-current="page"] .lbl {
+    transition: opacity 0.22s ease-out 0.12s;
+  }
+}
+.k-measure {
+  position: absolute;
+  visibility: hidden;
+  pointer-events: none;
+  white-space: nowrap;
+  font-size: 15px;
+  font-weight: 600;
+  display: flex;
+  gap: 20px;
 }
 .k-nav svg,
 .k-fab svg {
+  flex: none;
   width: 21px;
   height: 21px;
   fill: none;
@@ -757,8 +886,7 @@
   align-items: center;
   justify-content: center;
 }
-.k-fab:active > span,
-.k-nav button:active {
+.k-fab:active > span {
   transform: scale(0.95);
 }
 .k-hint {
@@ -792,9 +920,9 @@
   z-index: 80;
   min-height: 52px;
   border-radius: 16px;
-  background: rgba(44, 44, 50, 0.88);
-  backdrop-filter: blur(24px) saturate(160%);
-  -webkit-backdrop-filter: blur(24px) saturate(160%);
+  background: rgba(44, 44, 50, 0.9);
+  backdrop-filter: blur(14px) saturate(160%);
+  -webkit-backdrop-filter: blur(14px) saturate(160%);
   border: 1px solid rgba(255, 255, 255, 0.12);
   display: flex;
   align-items: center;
@@ -832,9 +960,63 @@
   cursor: pointer;
 }
 
-/* ---------- sheets ---------- */
-.scrim.k-scrim {
+/* ---------- drawer (components/ui.tsx) ----------
+   Open and close are transitions of transform/opacity only (Vaul's 0.5 s curve). The
+   panel and the overlay are separate layers; nothing else on the page is touched. */
+.k-dr {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  --k-ease: cubic-bezier(0.32, 0.72, 0, 1);
+}
+.k-dr-ov {
+  position: absolute;
+  inset: 0;
   background: rgba(0, 0, 0, 0.6);
+  opacity: 0;
+  touch-action: none;
+  transition: opacity 0.5s var(--k-ease);
+}
+.k-dr.open .k-dr-ov {
+  opacity: var(--k-dim, 1);
+}
+.k-dr-panel {
+  transform: translate3d(0, 100%, 0);
+  transition: transform 0.5s var(--k-ease);
+  will-change: transform;
+}
+.k-dr.open .k-dr-panel {
+  transform: translate3d(0, 0, 0);
+}
+/* While a finger drags, and for sheets that must appear in place, nothing animates. */
+.k-dr.drag .k-dr-panel,
+.k-dr.drag .k-dr-ov,
+.k-dr.instant .k-dr-panel,
+.k-dr.instant .k-dr-ov {
+  transition: none;
+}
+.k-dr.kb .k-dr-panel {
+  max-height: 100%;
+}
+.sheet {
+  position: relative;
+  width: 100%;
+  max-height: calc(100vh - var(--safe-top) - var(--content-top) - 30px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+@media (prefers-reduced-motion: reduce) {
+  .k-dr-panel,
+  .k-dr-ov {
+    transition: none !important;
+  }
+}
+.sheet.k-full.k-short {
+  height: auto;
+  padding-bottom: calc(44px + var(--safe-bottom));
 }
 .sheet.k-sheet {
   padding: 10px 20px calc(24px + var(--safe-bottom));
@@ -851,12 +1033,18 @@
   color: #f5f5f7;
 }
 .sheet.k-full {
-  height: calc(100vh - max(56px, calc(var(--safe-top) + var(--content-top) + 24px)));
+  height: calc(
+    100vh - max(56px, calc(var(--safe-top) + var(--content-top) + 24px))
+  );
   max-height: none;
   padding: 10px 16px calc(32px + var(--safe-bottom));
   border-radius: 28px 28px 0 0;
   background:
-    radial-gradient(520px 320px at 50% -60px, rgba(120, 140, 190, 0.16), transparent 72%),
+    radial-gradient(
+      520px 320px at 50% -60px,
+      rgba(120, 140, 190, 0.16),
+      transparent 72%
+    ),
     #0a0a0d;
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
@@ -898,6 +1086,7 @@
   font-weight: 600;
 }
 .k-type {
+  position: relative;
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 2px;
@@ -918,9 +1107,32 @@
   background: transparent;
   color: #aeaeb2;
 }
+.k-type button {
+  position: relative; /* above the sliding indicator */
+  transition: color 0.25s ease-out;
+}
 .k-type button[aria-pressed="true"] {
-  background: rgba(255, 255, 255, 0.18);
   color: #f5f5f7;
+}
+/* The selected pill slides between «Задача» and «Привычка» (transform only). */
+.k-type-ind {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: calc(50% - 3px);
+  height: calc(100% - 4px);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.18);
+}
+.motion-ok .k-type-ind {
+  transition: transform 0.32s cubic-bezier(0.32, 0.72, 0, 1);
+}
+/* Fields of the chosen type: one column with the sheet's spacing. */
+.k-swap {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  flex: none;
 }
 .k-input {
   height: 52px;
@@ -1145,4 +1357,736 @@
   height: 20px;
   border-radius: 4px;
   background: transparent;
+}
+
+/* ---------- «План», «Итоги», Claude, Profile ---------- */
+.k-prow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  padding: 6px 16px 6px 18px;
+}
+.k-prow .t {
+  font-size: 16px;
+  line-height: 21px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* The circle is a 44 px target that looks like the 22 px dot of the artboard. */
+.k-ptick {
+  width: 44px;
+  height: 44px;
+  margin: -11px -11px -11px -11px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+.k-ptick:active .k-pdot {
+  transform: scale(0.9);
+}
+.k-pdot svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: #000;
+  stroke-width: 2.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.k-pdot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 0.16s ease-out;
+  width: 22px;
+  height: 22px;
+  flex: none;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1.6px #636366;
+}
+.k-pdot.alert {
+  box-shadow:
+    inset 0 0 0 2px #ff453a,
+    0 0 10px rgba(255, 69, 58, 0.35);
+}
+.k-pdot.done {
+  background: #69ff79;
+  box-shadow: none;
+}
+.k-pchip {
+  display: inline-flex;
+  align-items: center;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  font-size: 13px;
+  font-weight: 500;
+  flex: none;
+}
+.k-more {
+  display: flex;
+  align-items: center;
+  min-height: 52px;
+  padding: 0 16px 0 18px;
+  color: #aeaeb2;
+  font-size: 15px;
+  width: 100%;
+}
+.k-sumtext,
+.k-lead {
+  margin: 0;
+  font-size: 16px;
+  line-height: 22px;
+  color: #d1d1d6;
+}
+.k-lead {
+  font-size: 17px;
+  line-height: 24px;
+  max-width: 340px;
+}
+.k-sumtext b,
+.k-lead b {
+  color: #f5f5f7;
+  font-weight: 600;
+}
+.k-row3 {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 84px;
+  padding: 12px 16px 12px 18px;
+  width: 100%;
+  color: #f5f5f7;
+}
+.k-tv {
+  font-size: 30px;
+  line-height: 34px;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+}
+.k-tv small,
+.k-big small {
+  font-size: 15px;
+  font-weight: 500;
+  color: #8e8e93;
+  letter-spacing: 0;
+  margin-left: 2px;
+}
+.k-big {
+  font-size: 64px;
+  line-height: 64px;
+  font-weight: 600;
+  letter-spacing: -0.045em;
+  white-space: nowrap;
+  flex: none;
+}
+.k-big small {
+  font-size: 26px;
+  letter-spacing: -0.01em;
+  margin-left: 4px;
+}
+.k-div {
+  height: 1px;
+  background: rgba(255, 255, 255, 0.09);
+  margin-left: 18px;
+}
+.k-noteline {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 0 18px;
+  width: 100%;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  color: #f5f5f7;
+}
+.k-pill {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 9px;
+  border-radius: 999px;
+  background: rgba(47, 86, 176, 0.35);
+  color: #d7e0f7;
+  font-size: 12px;
+  font-weight: 500;
+}
+.k-copy {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 6px 6px 14px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+.k-copy code {
+  flex: 1;
+  min-width: 0;
+  font-family: ui-monospace, monospace;
+  font-size: 14px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.k-copy button {
+  appearance: none;
+  border: 0;
+  height: 40px;
+  padding: 0 14px;
+  border-radius: 12px;
+  background: #f5f5f7;
+  color: #000;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  flex: none;
+}
+.k-askbox {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 6px 6px 6px 14px;
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+.k-askbox textarea {
+  flex: 1;
+  min-height: 48px;
+  resize: none;
+  border: 0;
+  background: transparent;
+  font-size: 16px;
+  line-height: 22px;
+  padding: 8px 0;
+  outline: none;
+}
+.k-askbox textarea::placeholder,
+.k-ta::placeholder {
+  color: #636366;
+}
+.k-askbox button {
+  appearance: none;
+  border: 0;
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  background: rgba(255, 255, 255, 0.1);
+  color: #636366;
+}
+.k-ta {
+  width: 100%;
+  min-height: 84px;
+  resize: none;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.05);
+  font-size: 16px;
+  line-height: 22px;
+  padding: 12px 14px;
+  outline: none;
+}
+.k-review .md {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.k-review .md p {
+  margin: 0;
+  font-size: 16px;
+  line-height: 23px;
+  color: #d1d1d6;
+}
+.k-review .md p.md-h {
+  margin-top: 8px;
+  font-size: 17px;
+  line-height: 22px;
+  font-weight: 600;
+  color: #f5f5f7;
+}
+.k-review .md p.md-h:first-child {
+  margin-top: 0;
+}
+.k-review .md-list {
+  margin: 0;
+  padding-left: 20px;
+  color: #d1d1d6;
+  font-size: 16px;
+  line-height: 23px;
+}
+.k-review b {
+  color: #f5f5f7;
+}
+
+@media (pointer: coarse) {
+  .k-glass,
+  .k-toast,
+  .sheet.k-sheet {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background-color: rgba(28, 28, 32, 0.97);
+  }
+}
+
+/* ---------- sleep and energy drawers (design-v2 SleepTabsLine4 / EnergyLines3) ---------- */
+.sheet.k-drawer {
+  padding: 0 20px calc(28px + var(--safe-bottom));
+  border-radius: 10px 10px 0 0;
+  background: #000;
+  border-top: 1px solid #2e2e2e;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  font-family: Geist, var(--font);
+  color: #ededed;
+  letter-spacing: 0;
+}
+.sheet.k-drawer.k-dr-energy {
+  gap: 18px;
+}
+.k-drawer .grabber {
+  flex: none;
+  width: 100px;
+  height: 6px;
+  border-radius: 999px;
+  background: #262626;
+  margin: 14px auto 0;
+}
+.k-mono {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+.k-dhead {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1;
+  min-width: 0;
+}
+.k-dhead h2 {
+  margin: 0;
+  font-size: 20px;
+  line-height: 26px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+.k-dhead p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 20px;
+  color: #a1a1a1;
+}
+.k-times {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  padding: 0 4px;
+}
+.k-times > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  align-items: flex-start;
+}
+.k-times span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: #a1a1a1;
+}
+.k-times b {
+  font-size: 26px;
+  line-height: 30px;
+  font-weight: 500;
+  letter-spacing: -0.03em;
+}
+.k-times > i {
+  flex: 1;
+  height: 1px;
+  margin: 0 16px 15px;
+  background: linear-gradient(90deg, #a98cff55, #7aa8ff55);
+}
+.k-dial {
+  position: relative;
+  flex: none;
+  width: 280px;
+  height: 280px;
+  margin: 0 auto;
+}
+.k-dial svg {
+  width: 280px;
+  height: 280px;
+  display: block;
+  touch-action: none;
+  cursor: pointer;
+}
+.k-dial-mid {
+  position: absolute;
+  left: 50%;
+  top: 140px;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  pointer-events: none;
+}
+.k-dial-mid b {
+  font-size: 32px;
+  line-height: 36px;
+  font-weight: 600;
+  letter-spacing: -0.035em;
+  font-variant-numeric: tabular-nums;
+}
+.k-dial-mid span {
+  font-size: 13px;
+  color: #a1a1a1;
+  white-space: nowrap;
+}
+.k-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.k-sr:focus-visible {
+  clip-path: none;
+  width: auto;
+  height: auto;
+  outline: 2px solid #ededed;
+}
+.k-hr {
+  flex: none;
+  height: 1px;
+  background: #262626;
+}
+.k-ask2 {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.k-ask2 > div:first-child {
+  font-size: 16px;
+  line-height: 22px;
+  font-weight: 600;
+}
+.k-under {
+  display: flex;
+  gap: 10px;
+}
+.k-under button {
+  appearance: none;
+  flex: 1;
+  height: 44px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  color: #d4d4d4;
+  transition:
+    border-color 0.15s ease-out,
+    color 0.15s ease-out;
+}
+.k-under button[aria-pressed="true"] {
+  color: #ededed;
+  border-bottom-color: #ededed;
+}
+.k-dsave {
+  appearance: none;
+  border: 0;
+  flex: none;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 999px;
+  background: #ededed;
+  color: #0a0a0a;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.k-dsave.sq {
+  border-radius: 8px;
+}
+.k-dsave:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* energy */
+.k-ehead {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+.k-elink {
+  display: inline;
+  color: #ededed;
+  text-decoration: underline;
+  text-decoration-color: #5a5a5a;
+  text-underline-offset: 3px;
+}
+.k-einfo-btn {
+  position: relative;
+  z-index: 6;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  margin: -6px -10px 0 0;
+  border-radius: 999px;
+  color: #a1a1a1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.k-einfo-btn[aria-expanded="true"] {
+  background: #1f1f1f;
+  color: #ededed;
+}
+.k-einfo-btn svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.k-einfo-ov {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 0.2s ease-out,
+    visibility 0s 0.2s;
+  border-radius: 10px 10px 0 0;
+  background: rgba(0, 0, 0, 0.2);
+  backdrop-filter: blur(2px);
+  -webkit-backdrop-filter: blur(2px);
+}
+.k-einfo {
+  position: absolute;
+  right: -6px;
+  top: 44px;
+  z-index: 6;
+  width: min(300px, calc(100vw - 40px));
+  padding: 14px 16px;
+  border-radius: 10px;
+  border: 1px solid #3d3d3d;
+  background: #1a1a1a;
+  box-shadow:
+    0 20px 25px -5px rgba(0, 0, 0, 0.7),
+    0 8px 10px -6px rgba(0, 0, 0, 0.7);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 14px;
+  line-height: 20px;
+  color: #b4b4b4;
+}
+.k-einfo-ov.on {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 0.2s ease-out;
+}
+/* Info popover: grows out of the «i» button (shadcn popover feel). */
+.k-einfo {
+  opacity: 0;
+  visibility: hidden;
+  transform: translate3d(0, -4px, 0) scale(0.96);
+  transform-origin: calc(100% - 18px) 0;
+  transition:
+    opacity 0.15s ease-in,
+    transform 0.15s ease-in,
+    visibility 0s 0.15s;
+}
+.k-einfo.on {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  transition:
+    opacity 0.2s cubic-bezier(0.23, 1, 0.32, 1),
+    transform 0.2s cubic-bezier(0.23, 1, 0.32, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .k-einfo,
+  .k-einfo.on,
+  .k-einfo-ov,
+  .k-einfo-ov.on {
+    transition: none;
+    transform: none;
+  }
+}
+.k-einfo > i {
+  position: absolute;
+  right: 13px;
+  top: -6px;
+  width: 10px;
+  height: 10px;
+  background: #1a1a1a;
+  border-left: 1px solid #3d3d3d;
+  border-top: 1px solid #3d3d3d;
+  transform: rotate(45deg);
+}
+.k-einfo b {
+  color: #ededed;
+  font-weight: 600;
+}
+.k-echart {
+  position: relative;
+  padding-left: 32px;
+  flex: none;
+}
+.k-eaxis {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 26px;
+  height: 180px;
+  font-size: 12px;
+  color: #a1a1a1;
+}
+.k-eaxis span {
+  position: absolute;
+  right: 0;
+  line-height: 16px;
+}
+.k-eplot {
+  position: relative;
+  height: 180px;
+  touch-action: none;
+  cursor: crosshair;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.k-eplot svg {
+  display: block;
+  overflow: visible;
+}
+.k-etip {
+  position: absolute;
+  left: 0;
+  top: 0;
+  min-width: 116px;
+  display: grid;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid #2e2e2e;
+  background: #0a0a0a;
+  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.5);
+  font-size: 12px;
+  line-height: 16px;
+  pointer-events: none;
+}
+.k-etip.live {
+  border-color: #3d3d3d;
+  background: #1a1a1a;
+}
+.k-etip > div:first-child {
+  font-weight: 500;
+  color: #ededed;
+}
+.k-etip > div:last-child {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.k-etip i {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+}
+.k-etip span {
+  flex: 1;
+  color: #a1a1a1;
+}
+.k-etip b {
+  color: #ededed;
+  font-weight: 500;
+}
+.k-escrub {
+  position: absolute;
+  left: -0.5px;
+  top: 8px;
+  bottom: 6px;
+  width: 1px;
+  background: #ededed;
+  pointer-events: none;
+}
+.k-edot {
+  position: absolute;
+  left: -6px;
+  top: -6px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 2px solid #000;
+  box-shadow: 0 0 0 4px rgba(237, 237, 237, 0.15);
+  pointer-events: none;
+}
+.k-exlab {
+  position: relative;
+  height: 16px;
+  margin-top: 8px;
+  font-size: 12px;
+  color: #a1a1a1;
+}
+.k-exlab span {
+  position: absolute;
+  white-space: nowrap;
+}
+.k-elegend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-top: -6px;
+  font-size: 13px;
+  line-height: 18px;
+  color: #a1a1a1;
+}
+.k-elegend span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.k-elegend i {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+}
+.k-emarked {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  line-height: 18px;
+  color: #a1a1a1;
+}
+.k-emarked svg {
+  width: 20px;
+  height: 4px;
+  flex: none;
 }

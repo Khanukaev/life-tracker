@@ -3,7 +3,7 @@
 import type { ComponentChildren } from "preact";
 import { Chevron, ClaudeLogo } from "../components/icons";
 import { countNorm, countStep } from "../domain/score";
-import { createdLabel, deleteHabit, deleteTask, postponeTask, scheduleLabel, setHabitValue, toggleTask, today } from "../lib/actions";
+import { createdLabel, deleteHabit, deleteTask, scheduleLabel, setHabitValue, toggleTask, updateTask, today } from "../lib/actions";
 import { addDays, durLabel, parseDate, plural, relDay } from "../lib/format";
 import { canEdit } from "../lib/net";
 import { openSheet, pop } from "../lib/router";
@@ -11,13 +11,16 @@ import { entry, keysWith, resource } from "../lib/store";
 import type { DayView, Habit, HabitRow, ReviewView, Task } from "../lib/types";
 import { bedResult } from "./Today";
 
-function DetailHead({ title, sub }: { title: string; sub: string }) {
+function DetailHead({ title, sub, tags }: { title: ComponentChildren; sub: string; tags?: ComponentChildren }) {
   return (
     <header class="k-head">
       <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
         <h1 class="k-h1 detail">{title}</h1>
       </div>
-      <p class="k-sub">{sub}</p>
+      <div class="k-sub" style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+        <span>{sub}</span>
+        {tags}
+      </div>
     </header>
   );
 }
@@ -52,28 +55,63 @@ export function findTask(id: string): Task | undefined {
 
 export function TaskDetail({ id }: { id: string }) {
   const remote = resource<Task>(`/tasks/${id}`).value.data;
-  const t = findTask(id) ?? remote;
+  const t = remote ?? findTask(id);
   if (!t) return <Page>{null}</Page>;
-  const edit = () => canEdit() && openSheet("add", { taskId: id });
   const when = t.date ? relDay(t.date, today()).toLowerCase() : "без даты";
   return (
     <Page>
-      <DetailHead title={t.title} sub="Задача" />
+      <DetailHead sub="Задача" tags={
+        <>
+          {t.important && <span class="k-tag red">Важное</span>}
+          {t.fresh && <span class="k-tag">Свежая голова</span>}
+        </>
+      } title={
+        <input key={t.title} class="k-detail-title" aria-label="Название задачи"
+          defaultValue={t.title} maxLength={200} enterKeyHint="done"
+          onKeyDown={(e) => {
+            if (e.key === "Enter") e.currentTarget.blur();
+          }}
+          onBlur={(e) => {
+            const input = e.currentTarget;
+            const title = input.value.trim();
+            input.value = t.title;
+            if (title && title !== t.title) void updateTask(t, { title });
+          }} />
+      } />
       <main class="k-main">
-        {(t.important || t.fresh) && (
-          <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
-            {t.important && <span class="k-tag red">Важное</span>}
-            {t.fresh && <span class="k-tag">Свежая голова</span>}
-          </div>
-        )}
         <button class={`k-btn${t.done ? " ghost" : ""}`} onClick={() => toggleTask(t)}>
           {t.done ? "Снять отметку" : "Отметить выполненной"}
         </button>
         <section class="k-card clip">
-          <LinkRow title="Когда" value={when} onClick={edit} />
-          <LinkRow title="Время" value={t.start_time ?? "нет"} onClick={edit} />
-          <LinkRow title="Длительность" value={durLabel(t.duration_min)} onClick={edit} />
-          <LinkRow title="Напоминание" value={t.remind_at ?? "нет"} onClick={edit} />
+          {([
+            ["Когда", "date", "date", when],
+            ["Время", "time", "start_time", t.start_time ?? "нет"],
+            ["Напоминание", "time", "remind_at", t.remind_at ?? "нет"],
+          ] as const).map(([label, type, field, display]) => (
+            <label key={field} class="k-lr" style={{ position: "relative" }}>
+              <span style={{ flex: 1 }}>{label}</span><span class="v">{display}</span><Chevron />
+              <input class="k-native" type={type} aria-label={label} value={t[field] ?? ""}
+                disabled={field === "start_time" && !t.date}
+                onChange={(e) => void updateTask(t, { [field]: e.currentTarget.value || null })} />
+            </label>
+          ))}
+          <label class="k-lr" style={{ position: "relative" }}>
+            <span style={{ flex: 1 }}>Длительность</span><span class="v">{durLabel(t.duration_min)}</span><Chevron />
+            <select class="k-native" aria-label="Длительность" value={t.duration_min}
+              onChange={(e) => void updateTask(t, { duration_min: Number(e.currentTarget.value) })}>
+              {[...new Set([5, 15, 30, 45, 60, 90, 120, 180, t.duration_min])].sort((a,b) => a-b).map(n =>
+                <option key={n} value={n}>{durLabel(n)}</option>)}
+            </select>
+          </label>
+        </section>
+        <section class="k-card clip">
+          {([["Важное", "important"], ["Нужна свежая голова", "fresh"]] as const).map(([label, field]) => (
+            <div class="k-lr" key={field}>
+              <span class="t">{label}</span>
+              <button class="k-switch" role="switch" aria-label={label} aria-checked={t[field]}
+                onClick={() => void updateTask(t, { [field]: !t[field] })}><i /></button>
+            </div>
+          ))}
         </section>
         {t.description && (
           <p class="k-cap" style={{ margin: "0 4px", fontSize: "15px", lineHeight: "20px", whiteSpace: "pre-wrap" }}>
@@ -87,8 +125,6 @@ export function TaskDetail({ id }: { id: string }) {
           </div>
         )}
         <section class="k-card clip">
-          <LinkRow title="Изменить" onClick={edit} chevron={false} />
-          <LinkRow title="Перенести на завтра" onClick={() => void postponeTask(t)} chevron={false} />
           <LinkRow
             title="Удалить"
             danger
@@ -117,13 +153,13 @@ export function HabitDetail({ id }: { id: string }) {
   const month = resource<ReviewView>("/views/review?period=month").value.data;
   const stats = month?.habits.find((h) => h.id === id);
   const name = row?.name ?? meta?.name;
-  if (!name) return <Page>{null}</Page>;
+  if (!name || !day) return <Page>{null}</Page>;
   const type = row?.type ?? meta!.type;
   const config = row?.config ?? meta!.config;
   const schedule = row?.schedule ?? meta!.schedule;
   const value = Number(row?.value) || 0;
   const iso = day!.date;
-  const edit = () => canEdit() && openSheet("add", { habitId: id });
+  const edit = (field: "schedule" | "norm" | "reminder") => canEdit() && openSheet("add", { habitId: id, field });
   const streak = row?.streak ?? stats?.streak ?? 0;
 
   // Month grid: one square per day of the calendar month; green when the norm was reached.
@@ -232,9 +268,9 @@ export function HabitDetail({ id }: { id: string }) {
         </section>
         {type !== "bedtime" && (
           <section class="k-card clip">
-            <LinkRow title="Как часто" value={scheduleLabel(schedule)} onClick={edit} />
-            {type === "count" && <LinkRow title="Норма в день" value={String(countNorm(config))} onClick={edit} />}
-            <LinkRow title="Напоминание" value={meta?.remind_at ?? "нет"} onClick={edit} />
+            <LinkRow title="Как часто" value={scheduleLabel(schedule)} onClick={() => edit("schedule")} />
+            {type === "count" && <LinkRow title="Норма в день" value={String(countNorm(config))} onClick={() => edit("norm")} />}
+            <LinkRow title="Напоминание" value={meta?.remind_at ?? "нет"} onClick={() => edit("reminder")} />
           </section>
         )}
         <section class="k-card clip">

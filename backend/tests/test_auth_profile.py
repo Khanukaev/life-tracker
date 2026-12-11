@@ -27,7 +27,7 @@ async def test_second_login_returns_same_account(login: Login) -> None:
     me_b = (await b.get("/me")).json()
     assert me_a["id"] == me_b["id"]
     assert me_b["username"] == "new"  # refreshed from Telegram
-    assert me_b["timezone"] == "UTC"  # time zone is only taken on creation
+    assert me_b["timezone"] == "Asia/Tokyo"
 
 
 async def test_english_speakers_get_english(login: Login) -> None:

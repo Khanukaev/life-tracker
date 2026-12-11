@@ -14,7 +14,6 @@ import { signal } from "@preact/signals";
 export const DUR = { fast: 0.16, base: 0.26, slow: 0.38 } as const; // seconds
 export const EASE_OUT = "power3.out"; // = cubic-bezier(0.215, 0.61, 0.355, 1) in CSS
 export const EASE_OUT_CSS = "cubic-bezier(0.215, 0.61, 0.355, 1)";
-export const STAGGER = 0.045; // seconds between cards
 export const SPRING = { stiffness: 420, damping: 38 } as const; // sheets
 
 /** True only on a capable device without reduced-motion. */

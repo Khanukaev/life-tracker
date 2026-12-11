@@ -7,13 +7,15 @@ with someone else's id just answers "not found".
 """
 
 import uuid
+from asyncio import sleep
 from collections.abc import Callable
 from contextlib import suppress
 from datetime import UTC, datetime
+from html import escape
 
 import structlog
 from aiogram import F, Router
-from aiogram.exceptions import TelegramBadRequest
+from aiogram.exceptions import TelegramBadRequest, TelegramForbiddenError
 from aiogram.filters import Command, CommandStart
 from aiogram.filters.chat_member_updated import KICKED, MEMBER, ChatMemberUpdatedFilter
 from aiogram.types import CallbackQuery, ChatMemberUpdated, InaccessibleMessage, Message
@@ -22,8 +24,10 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from lifetracker.core.config import Settings
 from lifetracker.core.errors import DomainValidationError, NotFoundError
 from lifetracker.core.security import TelegramUser
-from lifetracker.services import mcp_tokens, reminders, users
+from lifetracker.services import mcp_tokens, reminders, tasks, users
+from lifetracker.services.clock import user_now
 from lifetracker_bot import texts
+from lifetracker_bot.task_input import parse_task
 
 log = structlog.get_logger()
 
@@ -62,6 +66,10 @@ def build_router(
             reply_markup=texts.open_app_kb(settings.webapp_url),
         )
 
+    @router.message(Command("info"), F.chat.type == "private")
+    async def info(msg: Message) -> None:
+        await msg.answer(texts.info_text(), reply_markup=texts.open_app_kb(settings.webapp_url))
+
     @router.message(Command("connect"), F.chat.type == "private")
     async def connect(msg: Message) -> None:
         async with sessions() as session:
@@ -73,6 +81,22 @@ def build_router(
         await msg.answer(
             texts.connect_text(token, settings.mcp_url, had_token), protect_content=True
         )
+
+    @router.message(F.chat.type == "private", F.text, ~F.text.startswith("/"))
+    async def add_task(msg: Message) -> None:
+        if msg.text is None or msg.from_user is None:
+            return
+        async with sessions() as session:
+            user_id = await ensure_user(session, msg)
+            today = (await user_now(session, user_id, now())).day
+            try:
+                draft = parse_task(msg.text, today)
+            except ValueError as error:
+                await msg.answer(str(error), parse_mode=None)
+                return
+            draft.id = uuid.uuid5(user_id, f"telegram-task:{msg.chat.id}:{msg.message_id}")
+            task = await tasks.create_task(session, user_id, draft)
+        await msg.answer(texts.task_added_text(task.title, task.date, task.start_time, today))
 
     @router.callback_query(texts.Mark.filter())
     async def mark(cb: CallbackQuery, callback_data: texts.Mark) -> None:
@@ -106,11 +130,16 @@ def build_router(
                 )
 
     async def done_reply(cb: CallbackQuery, text: str) -> None:
-        """Turn an item reminder into its result: the buttons go away."""
+        """Show the result briefly, then remove the item reminder."""
         await cb.answer(text)
-        if cb.message is not None and not isinstance(cb.message, InaccessibleMessage):
-            with suppress(TelegramBadRequest):
-                await cb.message.edit_text(text)
+        msg = cb.message
+        if msg is None or isinstance(msg, InaccessibleMessage):
+            return
+        with suppress(TelegramBadRequest, TelegramForbiddenError):
+            await msg.edit_text(escape(text))
+        await sleep(5)
+        with suppress(TelegramBadRequest, TelegramForbiddenError):
+            await msg.delete()
 
     @router.callback_query(texts.TaskDone.filter())
     async def task_done(cb: CallbackQuery, callback_data: texts.TaskDone) -> None:

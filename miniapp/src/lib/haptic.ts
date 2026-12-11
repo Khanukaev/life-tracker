@@ -14,7 +14,7 @@ function feedback() {
 export const haptic = {
   /** Taps on buttons, +/− of water and minutes, tabs. */
   light: () => feedback()?.impactOccurred("light"),
-  /** Chips, segments, switches, sleep dial handles (every 15 minutes). */
+  /** An increment on a selection control, such as a five-minute sleep dial step. */
   selection: () => feedback()?.selectionChanged(),
   /** Habit or task done, day closed at 100%, goal reached. */
   success: () => feedback()?.notificationOccurred("success"),

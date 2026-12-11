@@ -9,11 +9,13 @@ export interface TgWebApp {
   platform: string;
   ready(): void;
   expand(): void;
+  requestFullscreen?(): void;
   isVersionAtLeast(v: string): boolean;
   setHeaderColor(c: string): void;
   setBackgroundColor(c: string): void;
   setBottomBarColor?(c: string): void;
   disableVerticalSwipes?(): void;
+  openLink?(url: string): void;
   HapticFeedback: {
     impactOccurred(s: Impact): void;
     notificationOccurred(t: Notice): void;
@@ -56,6 +58,7 @@ export function setupTelegram(app: TgWebApp | undefined): void {
   app.ready();
   app.expand();
   const at = (v: string) => app.isVersionAtLeast?.(v);
+  if (app.initData && at("8.0")) app.requestFullscreen?.();
   // System chrome follows the app's own dark background.
   if (at("6.1")) {
     app.setHeaderColor("#000000");
@@ -80,4 +83,11 @@ export function setBackButton(handler: (() => void) | null): void {
   } else {
     app.BackButton.hide();
   }
+}
+
+/** External links leave the Mini App through Telegram (in-app browser), else a new tab. */
+export function openLink(url: string): void {
+  const app = tg();
+  if (app?.openLink) app.openLink(url);
+  else window.open(url, "_blank", "noopener");
 }

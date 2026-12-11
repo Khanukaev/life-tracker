@@ -13,7 +13,9 @@ from lifetracker.core.errors import NotFoundError
 from lifetracker.db.models import McpToken
 from lifetracker.db.session import get_sessionmaker
 from lifetracker.domain.enums import DeliveryKind
-from lifetracker.services import mcp_tokens, reminders
+from lifetracker.schemas.tasks import TaskUpdate
+from lifetracker.services import mcp_tokens, reminders, tasks
+from lifetracker.services.views import day_view
 
 EVENING = DeliveryKind.EVENING
 MORNING = DeliveryKind.MORNING
@@ -131,6 +133,33 @@ async def test_evening_content(alice: AsyncClient, session: AsyncSession) -> Non
     assert {h.name for h in e.habits} == {"Read", "Water", "Food"}  # bedtime is never here
     assert (e.done_habits, e.total_habits) == (1, 4)
     assert e.important == ["Report"]
+
+
+async def test_evening_compares_with_yesterdays_completed_tasks(
+    alice: AsyncClient, session: AsyncSession
+) -> None:
+    yesterday, today = date(2026, 11, 22), date(2026, 11, 23)
+    user_id = await uid(alice)
+    await alice.post("/habits", json={"name": "Read", "type": "check"})
+    task_ids = []
+    for i in range(4):
+        response = await alice.post("/tasks", json={"title": f"Task {i}", "date": str(yesterday)})
+        assert response.is_success, response.text
+        task_ids.append(uuid.UUID(response.json()["id"]))
+    await tasks.update_task(session, user_id, task_ids[0], TaskUpdate(done=True), at(20))
+    early = await reminders.evening_content(session, user_id, yesterday, at(21))
+    assert early.score == 22
+    await tasks.update_task(session, user_id, task_ids[1], TaskUpdate(done=True), at(22, 30))
+
+    now = at(21, day=23)
+    past = await day_view(session, user_id, now, yesterday)
+    current = await day_view(session, user_id, now, None)
+    evening = await reminders.evening_content(session, user_id, today, now)
+    assert past.score is not None
+    assert past.score.pct == 44
+    assert current.score is not None
+    assert current.score.week[-2].pct == 44
+    assert (evening.score, evening.delta) == (current.score.pct, -44)
 
 
 async def test_mark_buttons_per_habit_type(alice: AsyncClient, session: AsyncSession) -> None:

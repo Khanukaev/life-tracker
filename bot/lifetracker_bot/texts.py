@@ -1,12 +1,12 @@
 """Message texts and keyboards. Pure functions: easy to test without Telegram."""
 
-from datetime import date
+from datetime import date, time
 from html import escape
 
 from aiogram.filters.callback_data import CallbackData
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
 
-from lifetracker.domain.dates import fmt_date
+from lifetracker.domain.dates import MONTHS, fmt_date
 from lifetracker.services.reminders import Evening, HabitReminder, Morning, TaskReminder
 
 MAX_HABIT_BUTTONS = 12  # a longer list is better marked in the app itself
@@ -55,7 +55,24 @@ def start_text(first_name: str) -> str:
         "Данные видишь только ты.\n\n"
         "Открой приложение кнопкой ниже — первая отметка займёт минуту. "
         "Напоминания приходят сюда, отмечать можно прямо из них.\n\n"
-        "/connect — подключить своего Claude"
+        "Чтобы поставить задачу, напиши сюда, например: «Помыть посуду завтра в 18:00».\n\n"
+        "/info — что умеет Keel\n"
+        "/connect — подключить Claude"
+    )
+
+
+def info_text() -> str:
+    return (
+        "<b>Что умеет Keel</b>\n\n"
+        "• <b>Задачи прямо из чата.</b> Напиши «Помыть посуду завтра в 18:00». "
+        "Keel поставит задачу и напомнит о ней в 18:00.\n"
+        "• <b>Привычки и сон.</b> Отмечай привычки, веди счёт воды или других повторений, "
+        "записывай время сна и подъёма.\n"
+        "• <b>Напоминания.</b> Отмечай задачи и привычки кнопкой «Сделано» прямо в чате.\n"
+        "• <b>План и итоги.</b> Посмотри, что впереди, и как меняются привычки, задачи и сон "
+        "за неделю или месяц.\n"
+        "• <b>Claude.</b> Он может посмотреть твои дела, предложить план и сделать разбор. "
+        "Для подключения отправь /connect."
     )
 
 
@@ -69,7 +86,7 @@ def _score_line(e: Evening) -> str:
 
 
 def evening_text(e: Evening) -> str:
-    parts = [f"🌙 <b>Итог дня</b> · {fmt_date(e.day)}", _score_line(e)]
+    parts = [f"🌙 <b>День подходит к концу</b> · {fmt_date(e.day)}", _score_line(e)]
     if e.total_habits:
         parts.append(f"Привычки: {e.done_habits} из {e.total_habits}")
     if e.habits:
@@ -144,6 +161,18 @@ def task_text(t: TaskReminder) -> str:
     return f"⏰ <b>{escape(t.title)}</b>{at}"
 
 
+def task_added_text(title: str, day: date | None, start: time | None, today: date) -> str:
+    text = f"Поставил задачу «{escape(title)}»"
+    if day is None:
+        return f"{text} без даты."
+    text += f" на {day.day} {MONTHS[day.month - 1]}"
+    if day.year != today.year:
+        text += f" {day.year} года"
+    if start is not None:
+        text += f" в {start:%H:%M}"
+    return f"{text}."
+
+
 def task_kb(t: TaskReminder, app_url: str) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(
         inline_keyboard=[
@@ -177,15 +206,15 @@ def habit_kb(h: HabitReminder, day: date, app_url: str) -> InlineKeyboardMarkup:
 def connect_text(token: str, mcp_url: str, replaced: bool) -> str:
     old = "Старый токен больше не работает.\n\n" if replaced else ""
     return (
-        "🔑 <b>Твой токен для Claude</b>\n\n"
-        f"<code>{escape(token)}</code>\n\n"
-        "Сохрани его: я показываю токен один раз, в базе хранится только хеш. "
+        "🔑 <b>Ключ доступа для Claude</b>\n\n"
+        f"<code>Bearer {escape(token)}</code>\n\n"
+        "Ключ показывается один раз. Вставь его в Claude целиком.\n\n"
         f"{old}"
         f"Адрес MCP-сервера: <code>{escape(mcp_url)}</code>\n\n"
-        "Как подключить:\n"
-        "1. Claude → Settings → Connectors → Add custom connector.\n"
-        "2. Вставь адрес сервера и токен.\n"
-        "3. Попроси: «посмотри мой Keel и разбери неделю».\n\n"
-        "Подробная инструкция — в приложении: Итоги → Claude. "
-        "Потерял токен или отдал кому-то — просто снова вызови /connect."
+        "1. В Claude открой «Коннекторы» → «Создать пользовательский коннектор». "
+        "Введи имя Keel и вставь адрес MCP.\n"
+        "2. В разделе «Аутентификация» выбери «Без входа».\n"
+        "3. Нажми «Добавить заголовок». Имя — <code>authorization</code>. "
+        "В поле «Значение» вставь ключ доступа целиком.\n"
+        "4. Нажми «Добавить» и включи Keel в чате Claude."
     )
