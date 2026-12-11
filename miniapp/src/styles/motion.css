@@ -35,11 +35,6 @@
     transform: scale(0.4);
   }
 }
-@keyframes lt-sheet-scrim {
-  from {
-    opacity: 0;
-  }
-}
 
 /* ---- «По часам»: the day unrolls top-down (delays come from each item's position) ---- */
 @keyframes k-drop {
@@ -130,16 +125,6 @@
 }
 .motion-ok :is(.k-btn, .k-chip, .k-pillbtn, .k-save, .k-seg button, .k-pchip):active {
   transform: scale(0.96);
-}
-
-/* Fade the backdrop alone when the sheet contains the focused field. */
-.motion-ok .scrim:not(.k-keyboard-scrim),
-.motion-ok .k-keyboard-scrim::before {
-  animation: lt-sheet-scrim var(--dur-base) var(--ease-out);
-}
-.motion-ok .scrim.closing {
-  opacity: 0;
-  transition: opacity var(--dur-base) var(--ease-out);
 }
 
 /* Safety net: whatever the class says, the OS preference wins. */

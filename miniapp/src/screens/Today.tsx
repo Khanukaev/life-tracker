@@ -10,7 +10,7 @@ import { holds } from "../lib/fold";
 import { addDays, dur, hhmm, plural, toMin } from "../lib/format";
 import { canEdit, online } from "../lib/net";
 import { dayDate, dayMode, goTab, openDay, openSheet, push } from "../lib/router";
-import { refresh, resource } from "../lib/store";
+import { prefetch, refresh, resource } from "../lib/store";
 import type { DayTask, DayView, Habit, HabitRow, Me, Review, Settings } from "../lib/types";
 
 const WEEKDAY = ["Воскресенье", "Понедельник", "Вторник", "Среда", "Четверг", "Пятница", "Суббота"];
@@ -48,6 +48,8 @@ export function TodayScreen() {
   const isToday = !d || d.relation === "today";
   const overdue = isToday ? resource<OverdueView>(OVERDUE_KEY).value.data : undefined;
   const slow = useSlow(!d && e.loading);
+  // The energy drawer reads /views/now: warm it so the chart is there when the drawer opens.
+  if (isToday) prefetch("/views/now");
 
   if (!d) {
     return (

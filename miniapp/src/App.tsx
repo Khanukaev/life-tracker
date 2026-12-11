@@ -1,5 +1,5 @@
 import { lazy, Suspense } from "preact/compat";
-import { useLayoutEffect } from "preact/hooks";
+import { useEffect, useLayoutEffect } from "preact/hooks";
 import { animateScreen } from "./motion/screen";
 import { TabBar } from "./components/TabBar";
 import { Toast } from "./components/Toast";
@@ -29,6 +29,12 @@ export function App() {
   useLayoutEffect(() => {
     animateScreen();
   }, [screenKey]);
+  // The sheets live in their own chunk. Fetch it while the app is idle, so the first tap on
+  // energy or sleep opens the drawer at once instead of waiting for the download.
+  useEffect(() => {
+    const t = window.setTimeout(() => void import("./sheets"), 1200);
+    return () => window.clearTimeout(t);
+  }, []);
 
   if (me && !me.onboarded) {
     return (

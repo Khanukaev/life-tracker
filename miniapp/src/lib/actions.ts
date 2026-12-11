@@ -391,10 +391,15 @@ export async function applyPlan(plan: Review): Promise<void> {
   }
 }
 
-export async function saveSleep(iso: string, body: { bed: string; wake: string; quality: string }, durMin: number): Promise<boolean> {
+/** Quality is optional: unanswered «Как выспался?» is saved as the server's default. */
+export async function saveSleep(
+  iso: string,
+  body: { bed: string; wake: string; quality?: "bad" | "ok" | "good" },
+  durMin: number,
+): Promise<boolean> {
   const res = await mutate({
     apply: () =>
-      eachDay((d) => (d.date === iso ? { ...d, sleep: { ...body, quality: body.quality as "ok", duration_min: durMin } } : d)),
+      eachDay((d) => (d.date === iso ? { ...d, sleep: { ...body, quality: body.quality ?? "ok", duration_min: durMin } } : d)),
     request: () => put(`/days/${iso}/sleep`, body),
     refresh: REFRESH,
   });
@@ -404,11 +409,13 @@ export async function saveSleep(iso: string, body: { bed: string; wake: string; 
   return true;
 }
 
-export async function sendFeel(v: "low" | "ok" | "high"): Promise<void> {
+/** «Как ты себя чувствуешь?»: the server corrects the forecast for the rest of the day. */
+export async function sendFeel(v: "low" | "ok" | "high"): Promise<boolean> {
   haptic.selection();
   const res = await mutate<{ message: string }>({
     request: () => post("/feel", { v }),
     refresh: REFRESH,
   });
   if (res) toast(res.message, { icon: "check" });
+  return res !== undefined;
 }
